@@ -169,14 +169,10 @@ function _applyMeaning(wordText,meaning){
   VI[wordText]=clean;
   W.forEach(x=>{if(x.w===wordText&&!x.m)x.m=clean});
 }
-async function ensureVi(list,onProg){
-  const uniq=[];
-  const seen=new Set();
-  list.forEach(x=>{
-    if(x&&!x.m&&!seen.has(x.w)){seen.add(x.w);uniq.push(x.w)}
-  });
+async function ensureVi(list,onBatch){
+  const uniq=[],seen=new Set();
+  list.forEach(x=>{if(x&&!x.m&&!seen.has(x.w)){seen.add(x.w);uniq.push(x.w)}});
   if(!uniq.length)return 0;
-  let doneCnt=0;
   const CHUNK=25;
   for(let i=0;i<uniq.length;i+=CHUNK){
     const batch=uniq.slice(i,i+CHUNK);
@@ -202,11 +198,10 @@ async function ensureVi(list,onProg){
         }
       }
     }
-    doneCnt+=batch.length;
     saveVI();
-    if(onProg)onProg(doneCnt,uniq.length);
+    if(onBatch)onBatch();
   }
-  return doneCnt;
+  return uniq.length;
 }
 
 function meaningOf(x){return x.m||(x.pos?`(${x.pos})`:x.p)}
@@ -239,8 +234,7 @@ app.innerHTML=`<div class="card"><h2 style="margin:0;color:var(--acd)">Chào b�
 <div class="card"><b>📊 Lịch sử làm đề</b>${histT()}</div>`}
 function quickVocab(){TAB='vocab';hdr();startMode(7)}
 
-let VSET='all',VUNIT='1',VPAGE=1,VQ='';
-if(!MAX_U)VUNIT='all';
+let VSET='all',VUNIT=MAX_U?'1':'all',VPAGE=1,VQ='',_listReq=0;
 function isKnown(x){return (S.lv[x.id]||S.lv[x.w]||0)>=2}
 function basePool(){
   if(VUNIT==='core')return W.filter(x=>x.core);
@@ -261,10 +255,9 @@ function pickDistractors(x){
 async function prepareWords(list,needDistract){
   const bag=[];
   list.forEach(x=>{bag.push(x);if(needDistract)pickDistractors(x).forEach(d=>bag.push(d))});
-  const missing=bag.filter(x=>!x.m).length;
-  if(missing){
-    app.innerHTML=`<div class="card" style="text-align:center"><h3 style="color:var(--acd)">🌐 Đang tự dịch nghĩa tiếng Việt…</h3><p id="trp">Đang xử lý ${missing} từ mới (chỉ dịch 1 lần rồi lưu sẵn trên trình duyệt)</p></div>`;
-    await ensureVi(bag,(d,tot)=>{const el=$('trp');if(el)el.textContent=`Đã dịch ${d}/${tot} từ…`});
+  if(bag.some(x=>!x.m)){
+    app.innerHTML=`<div class="card" style="text-align:center"><p style="color:var(--muted)">⏳ Đang tải bài luyện…</p></div>`;
+    await ensureVi(bag);
   }
 }
 function distract(x,f){
@@ -299,83 +292,55 @@ function startMode(i){
 
 function unitOptions(){
   let h=`<option value="all"${VUNIT==='all'?' selected':''}>📚 Tất cả HSK 7–9 (${W.length} từ)</option>`;
-  h+=`<option value="core"${VUNIT==='core'?' selected':''}>⭐ Bộ cốt lõi có sẵn nghĩa (${W.filter(x=>x.core).length} từ)</option>`;
+  h+=`<option value="core"${VUNIT==='core'?' selected':''}>⭐ Bộ cốt lõi (${W.filter(x=>x.core).length} từ)</option>`;
   for(let u=1;u<=MAX_U;u++){
     const st=5401+(u-1)*100,en=Math.min(11000,st+99);
-    const ul=W.filter(x=>x.u===u),tr=ul.filter(x=>x.m).length,kn=ul.filter(isKnown).length;
-    h+=`<option value="${u}"${String(VUNIT)===String(u)?' selected':''}>Bài ${u} (${st}–${en}) · ${kn}/${ul.length} thuộc · ${tr}/${ul.length} đã dịch</option>`;
+    const ul=W.filter(x=>x.u===u),kn=ul.filter(isKnown).length;
+    h+=`<option value="${u}"${String(VUNIT)===String(u)?' selected':''}>Bài ${u} (${st}–${en}) · ${kn}/${ul.length} thuộc</option>`;
   }
   return h;
 }
 
-async function translateBatchUI(){
-  const missing=pool().filter(x=>!x.m).slice(0,100);
-  if(!missing.length){alert('Tất cả các từ trong nhóm đang chọn đều đã có nghĩa tiếng Việt rồi 🌸');return}
-  const btn=$('trBtn');
-  if(btn){btn.disabled=true;btn.textContent='⏳ Đang dịch 0/'+missing.length+'…'}
-  await ensureVi(missing,(d,tot)=>{if(btn)btn.textContent=`⏳ Đang dịch ${d}/${tot}…`});
-  vVocab();
-}
-
-async function trOne(id){
-  const x=W_BY_ID[id];
-  if(!x)return;
-  await ensureVi([x]);
-  listW(VQ,VPAGE);
-}
-
-function exportData4(){
-  const v79=W.filter(x=>x.num>=5401&&x.g==='v').map(x=>[x.w,x.p,x.m||'',x.pos||'',x.num]);
-  const i79=W.filter(x=>x.num>=5401&&x.g==='i').map(x=>[x.w,x.p,x.m||'',x.pos||'',x.num]);
-  const content='/* HSK 7-9 Official Vocabulary (5401-11000) */\n'
-    +'const VOCAB_79='+JSON.stringify(v79)+';\n'
-    +'const IDIOM_79='+JSON.stringify(i79)+';\n';
-  const blob=new Blob([content],{type:'application/javascript;charset=utf-8'});
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);
-  a.download='data4.js';
-  a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-}
-
 function vVocab(){
-  const P=pool(),trCnt=P.filter(x=>x.m).length,missCnt=P.length-trCnt;
+  const P=pool();
   app.innerHTML=`<div class="card">
-    <div class="row"><b>Chọn bài:</b>
-      <select class="t" style="max-width:440px;margin:0" onchange="VUNIT=this.value;VPAGE=1;vVocab()">${unitOptions()}</select>
-    </div>
-    <div class="row"><b>Lọc:</b> ${[['all','Tất cả'],['v','Từ vựng'],['i','Thành ngữ'],['new','Chưa thuộc']].map(([k,n])=>`<button class="btn ${VSET===k?'p':'w'}" onclick="VSET='${k}';VPAGE=1;vVocab()">${n}</button>`).join('')}
-      <small>(${P.length} từ · đã có nghĩa ${trCnt}/${P.length})</small>
-    </div>
-    <div class="row">
-      ${missCnt?`<button class="btn s sm" id="trBtn" onclick="translateBatchUI()">🌐 Dịch nhanh ${Math.min(100,missCnt)} từ trong bài này</button>`:'<span class="tag">✓ Bài này đã đủ nghĩa tiếng Việt</span>'}
-      <button class="btn w sm" onclick="exportData4()">💾 Tải file data4.js (kèm nghĩa đã dịch)</button>
-    </div>
+    ${MAX_U?`<div class="row"><b>Chọn bài:</b>
+      <select class="t" style="max-width:360px;margin:0" onchange="VUNIT=this.value;VPAGE=1;vVocab()">${unitOptions()}</select>
+    </div>`:''}
+    <div class="row"><b>Nhóm:</b> ${[['all','Tất cả'],['v','Từ vựng'],['i','Thành ngữ'],['new','Chưa thuộc']].map(([k,n])=>`<button class="btn ${VSET===k?'p':'w'}" onclick="VSET='${k}';VPAGE=1;vVocab()">${n}</button>`).join('')} <small>(${P.length} từ)</small></div>
   </div>
   <div class="grid">${MODES.map((m,i)=>`<div class="tile" onclick="startMode(${i})"><b>${m[0]}</b><small>${m[1]}</small></div>`).join('')}</div>
-  <div class="card"><input class="t" id="vq" value="${escH(VQ)}" placeholder="🔎 Tìm chữ Hán, pinyin, nghĩa hoặc số thứ tự (VD: 5401)…" oninput="VQ=this.value;VPAGE=1;listW(this.value,1)"><div id="wl"></div></div>`;
+  <div class="card"><input class="t" id="vq" value="${escH(VQ)}" placeholder="🔎 Tìm từ, pinyin hoặc nghĩa…" oninput="VQ=this.value;VPAGE=1;listW(this.value,1)"><div id="wl"></div></div>`;
   listW(VQ,VPAGE);
 }
 
 function listW(q,pg=1){
+  const req=++_listReq;
   q=String(q||'').trim().toLowerCase();
   const all=pool().filter(x=>!q||(x.w+x.p+x.m+(x.num||'')).toLowerCase().includes(q));
   const PER=50,pages=Math.max(1,Math.ceil(all.length/PER));
   VPAGE=Math.max(1,Math.min(pages,pg));
   const L=all.slice((VPAGE-1)*PER,VPAGE*PER);
-  const rows=L.map(x=>`<tr>
-    <td style="font-size:18px;white-space:nowrap">${x.w}${x.num?`<br><small style="font-size:11px;color:var(--muted)">#${x.num}</small>`:''}</td>
+  const rows=L.map((x,idx)=>`<tr>
+    <td style="font-size:18px;white-space:nowrap">${x.w}</td>
     <td>${x.p}${x.pos?`<span class="pos">${x.pos}</span>`:''}</td>
-    <td>${x.m?escH(x.m):`<button class="btn w sm" onclick="trOne('${escQ(x.id)}')">🌐 Dịch</button>`}</td>
+    <td id="wm_${idx}">${x.m?escH(x.m):'<span style="color:var(--muted)">…</span>'}</td>
     <td style="white-space:nowrap">${isKnown(x)?'<span class="tag">✓ thuộc</span>':''}<button class="btn w sm" onclick="say('${escQ(x.w)}')">🔊</button></td>
   </tr>`).join('');
-  $('wl').innerHTML=`<p style="margin:4px 0"><small>Hiển thị ${L.length} / ${all.length} từ (trang ${VPAGE}/${pages})</small></p>
+  $('wl').innerHTML=`<p style="margin:4px 0"><small>Hiển thị ${L.length} / ${all.length} từ${pages>1?` (trang ${VPAGE}/${pages})`:''}</small></p>
   <table>${rows}</table>
   ${pages>1?`<div class="pager">
     <button class="btn w sm" ${VPAGE<=1?'disabled':''} onclick="listW(VQ,${VPAGE-1})">◀ Trang trước</button>
     <small>Trang ${VPAGE} / ${pages}</small>
     <button class="btn w sm" ${VPAGE>=pages?'disabled':''} onclick="listW(VQ,${VPAGE+1})">Trang sau ▶</button>
   </div>`:''}`;
+  const miss=L.filter(x=>!x.m);
+  if(miss.length){
+    ensureVi(miss,()=>{
+      if(req!==_listReq)return;
+      L.forEach((x,idx)=>{const el=$('wm_'+idx);if(el&&x.m)el.textContent=x.m});
+    });
+  }
 }
 
 let CD=null;
@@ -474,38 +439,4 @@ ${txt||'<i>Chưa có toàn văn bài này trong passages.js — hãy mở PDF đ
  <div class="pane">${EX.done?'<div id="res"></div>':''}${g.it.map(itHTML).join('')}${EX.mode==='read'&&!EX.done?'<button class="btn p" onclick="finRead()">✅ Hoàn thành bài</button>':''}</div></div>`;
  if(EX.done&&EX.resH)$('res').innerHTML=EX.resH}
 function navD(id){const b=$('nv_'+id);if(b)b.classList.toggle('d',EX.ans[id]!=null&&EX.ans[id]!=='')}
-function rer(id){const it=items().find(x=>x.id===id),el=$('c_'+id);if(el)el.outerHTML=itHTML(it);navD(id)}
-function rec(id){const it=items().find(x=>x.id===id);if(okIt(it))good('r:'+id);else bad('r:'+id,NM(EX.s)+' · câu '+it.n+': '+String(it.q).slice(0,30),'r');save()}
-function ansMC(id,i){if(EX.done||EX.chk[id])return;EX.ans[id]=i;if(EX.mode==='read'){EX.chk[id]=1;rec(id)}rer(id)}
-function chkIt(id){if(!norm(EX.ans[id]))return;EX.chk[id]=1;rec(id);rer(id)}
-function mv(d){EX.cur=Math.max(0,Math.min(EX.G.length-1,EX.cur+d));drawEx()}
-function jump(id){EX.cur=EX.G.findIndex(g=>g.it.some(x=>x.id===id));drawEx();setTimeout(()=>{const e=$('c_'+id);if(e)e.scrollIntoView({block:'start'})},30)}
-function score(){const L=items(),c=L.filter(okIt).length;return{c,n:L.length,p:Math.round(c/L.length*100)}}
-function finRead(){items().forEach(it=>{if(!EX.chk[it.id]){EX.chk[it.id]=1;rec(it.id)}});const r=score(),g=EX.G[0];
- S.rd[g.s+'-'+g.gs]=r.p;done(r.c*10);EX.done=true;
- EX.resH=`<div class="card" style="text-align:center"><div class="big">${r.p}%</div><p>Đúng <b>${r.c}/${r.n}</b> · +${r.c*10} XP</p></div>`;drawEx()}
-function submitEx(){const blank=items().filter(it=>EX.ans[it.id]==null||EX.ans[it.id]==='').length;
- if(blank&&!confirm(`Còn ${blank} câu chưa làm. Vẫn nộp bài?`))return;
- stop();EX.done=true;items().forEach(it=>rec(it.id));const r=score();
- S.hist.push({d:today(),l:EX.label,p:r.p});done(r.c*10);
- EX.resH=`<div class="card" style="text-align:center"><div class="big">${r.p}%</div><p>Đúng <b>${r.c}/${r.n}</b> · +${r.c*10} XP</p><p><small>Bấm số câu ở trên để xem lại (xanh = đúng, đỏ = sai).</small></p></div>`;drawEx()}
-
-function vWrong(){const E=Object.entries(S.wrong),by=t=>E.filter(([k,v])=>v.t===t);
- const sec=(t,n,btn)=>{const L=by(t);return`<div class="card"><b>${n} (${L.length})</b> ${L.length&&btn?btn:''}<table>${L.slice(0,60).map(([k,v])=>`<tr><td>${v.label}</td><td>${v.n}×</td></tr>`).join('')}</table></div>`};
- app.innerHTML=sec('v','📘 Từ vựng sai','<button class="btn p" onclick="revV()">Ôn lại</button>')
- +sec('f','✍️ Câu điền từ sai','<button class="btn p" onclick="revF()">Ôn lại</button>')
- +sec('g','📐 Ngữ pháp sai','<button class="btn p" onclick="revG()">Ôn lại</button>')
- +sec('r','📖 Đọc hiểu / đề sai','')
- +`<button class="btn w" onclick="if(confirm('Xóa toàn bộ tiến độ?')){localStorage.removeItem(LS);location.reload()}">Xóa tiến độ</button>`}
-async function revV(){
-  const ws=Object.keys(S.wrong).filter(k=>k.startsWith('v:')).map(k=>W_BY_ID[k.slice(2)]||W.find(x=>x.w===k.slice(2))).filter(Boolean);
-  await prepareWords(ws,true);
-  quiz(sh([...mk('m',0,ws),...mk('w',0,ws)]).slice(0,15),'Ôn từ sai');
-}
-function revF(){quiz([...FF,...F2].filter(x=>S.wrong['f:'+x.q]).map(fq),'Ôn câu điền sai')}
-function revG(){quiz(GG.flatMap(gq).filter(q=>S.wrong[q.k]),'Ôn ngữ pháp sai')}
-
-go('home');
-</script>
-</body>
-</html>
+function rer(id){
