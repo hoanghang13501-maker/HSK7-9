@@ -439,4 +439,38 @@ ${txt||'<i>Chưa có toàn văn bài này trong passages.js — hãy mở PDF đ
  <div class="pane">${EX.done?'<div id="res"></div>':''}${g.it.map(itHTML).join('')}${EX.mode==='read'&&!EX.done?'<button class="btn p" onclick="finRead()">✅ Hoàn thành bài</button>':''}</div></div>`;
  if(EX.done&&EX.resH)$('res').innerHTML=EX.resH}
 function navD(id){const b=$('nv_'+id);if(b)b.classList.toggle('d',EX.ans[id]!=null&&EX.ans[id]!=='')}
-function rer(id){
+function rer(id){const it=items().find(x=>x.id===id),el=$('c_'+id);if(el)el.outerHTML=itHTML(it);navD(id)}
+function rec(id){const it=items().find(x=>x.id===id);if(okIt(it))good('r:'+id);else bad('r:'+id,NM(EX.s)+' · câu '+it.n+': '+String(it.q).slice(0,30),'r');save()}
+function ansMC(id,i){if(EX.done||EX.chk[id])return;EX.ans[id]=i;if(EX.mode==='read'){EX.chk[id]=1;rec(id)}rer(id)}
+function chkIt(id){if(!norm(EX.ans[id]))return;EX.chk[id]=1;rec(id);rer(id)}
+function mv(d){EX.cur=Math.max(0,Math.min(EX.G.length-1,EX.cur+d));drawEx()}
+function jump(id){EX.cur=EX.G.findIndex(g=>g.it.some(x=>x.id===id));drawEx();setTimeout(()=>{const e=$('c_'+id);if(e)e.scrollIntoView({block:'start'})},30)}
+function score(){const L=items(),c=L.filter(okIt).length;return{c,n:L.length,p:Math.round(c/L.length*100)}}
+function finRead(){items().forEach(it=>{if(!EX.chk[it.id]){EX.chk[it.id]=1;rec(it.id)}});const r=score(),g=EX.G[0];
+ S.rd[g.s+'-'+g.gs]=r.p;done(r.c*10);EX.done=true;
+ EX.resH=`<div class="card" style="text-align:center"><div class="big">${r.p}%</div><p>Đúng <b>${r.c}/${r.n}</b> · +${r.c*10} XP</p></div>`;drawEx()}
+function submitEx(){const blank=items().filter(it=>EX.ans[it.id]==null||EX.ans[it.id]==='').length;
+ if(blank&&!confirm(`Còn ${blank} câu chưa làm. Vẫn nộp bài?`))return;
+ stop();EX.done=true;items().forEach(it=>rec(it.id));const r=score();
+ S.hist.push({d:today(),l:EX.label,p:r.p});done(r.c*10);
+ EX.resH=`<div class="card" style="text-align:center"><div class="big">${r.p}%</div><p>Đúng <b>${r.c}/${r.n}</b> · +${r.c*10} XP</p><p><small>Bấm số câu ở trên để xem lại (xanh = đúng, đỏ = sai).</small></p></div>`;drawEx()}
+
+function vWrong(){const E=Object.entries(S.wrong),by=t=>E.filter(([k,v])=>v.t===t);
+ const sec=(t,n,btn)=>{const L=by(t);return`<div class="card"><b>${n} (${L.length})</b> ${L.length&&btn?btn:''}<table>${L.slice(0,60).map(([k,v])=>`<tr><td>${v.label}</td><td>${v.n}×</td></tr>`).join('')}</table></div>`};
+ app.innerHTML=sec('v','📘 Từ vựng sai','<button class="btn p" onclick="revV()">Ôn lại</button>')
+ +sec('f','✍️ Câu điền từ sai','<button class="btn p" onclick="revF()">Ôn lại</button>')
+ +sec('g','📐 Ngữ pháp sai','<button class="btn p" onclick="revG()">Ôn lại</button>')
+ +sec('r','📖 Đọc hiểu / đề sai','')
+ +`<button class="btn w" onclick="if(confirm('Xóa toàn bộ tiến độ?')){localStorage.removeItem(LS);location.reload()}">Xóa tiến độ</button>`}
+async function revV(){
+  const ws=Object.keys(S.wrong).filter(k=>k.startsWith('v:')).map(k=>W_BY_ID[k.slice(2)]||W.find(x=>x.w===k.slice(2))).filter(Boolean);
+  await prepareWords(ws,true);
+  quiz(sh([...mk('m',0,ws),...mk('w',0,ws)]).slice(0,15),'Ôn từ sai');
+}
+function revF(){quiz([...FF,...F2].filter(x=>S.wrong['f:'+x.q]).map(fq),'Ôn câu điền sai')}
+function revG(){quiz(GG.flatMap(gq).filter(q=>S.wrong[q.k]),'Ôn ngữ pháp sai')}
+
+go('home');
+</script>
+</body>
+</html>
