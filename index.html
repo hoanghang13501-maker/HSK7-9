@@ -62,51 +62,13 @@ const W=[...VV.map(v=>({w:v[0],p:v[1],m:v[2],g:'v'})),...II.map(v=>({w:v[0],p:v[
 const BNO={1:'BDGFE',2:'FEDGA',3:'EBGDF',4:'BAGDE',5:'EBDAF'};
 const NM=s=>(SS[s]&&SS[s].name)||('Bắc Ngữ '+s);
 
-/* ===== Tiện ích & Phát âm chuẩn ===== */
+/* ===== Tiện ích ===== */
 const sh=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const norm=s=>String(s||'').replace(/[\s，。、,.;；：:！!？?“”"'‘’（）()《》…—·\-]/g,'');
 const br=s=>String(s).replace(/\n/g,'<br>');
 function day(o){const d=new Date(Date.now()+o*864e5);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
 const today=()=>day(0);
-
-let _aud=null,_zhV=null;
-function _loadV(){
-  if(!window.speechSynthesis)return;
-  const vs=speechSynthesis.getVoices();
-  const isCN=v=>/^zh[-_]CN/i.test(v.lang);
-  _zhV=vs.find(v=>isCN(v)&&/Xiaoxiao|Yunxi|Google|Tingting|Natural|Online/i.test(v.name))
-    ||vs.find(isCN)
-    ||vs.find(v=>/^zh/i.test(v.lang)&&!/TW|HK|MO/i.test(v.lang));
-}
-if(window.speechSynthesis){_loadV();speechSynthesis.onvoiceschanged=_loadV}
-
-function _sayTTS(t){
-  if(!window.speechSynthesis)return;
-  speechSynthesis.cancel();
-  if(!_zhV)_loadV();
-  const u=new SpeechSynthesisUtterance(t);
-  u.lang='zh-CN';u.rate=0.92;
-  if(_zhV)u.voice=_zhV;
-  speechSynthesis.speak(u);
-}
-
-function stopAudio(){
-  if(_aud){_aud.onerror=null;_aud.pause();_aud.src='';_aud=null}
-  if(window.speechSynthesis)speechSynthesis.cancel();
-}
-
-function say(t){
-  const clean=String(t||'').replace(/\(.*?\)|（.*?）|\[.*?\]/g,'').trim();
-  if(!clean)return;
-  stopAudio();
-  const a=new Audio('https://dict.youdao.com/dictvoice?audio='+encodeURIComponent(clean)+'&le=zh');
-  _aud=a;
-  let fb=false;
-  const fallback=()=>{if(fb||_aud!==a)return;fb=true;_sayTTS(clean)};
-  a.onerror=fallback;
-  const p=a.play();
-  if(p&&p.catch)p.catch(fallback);
-}
+function say(t){if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';u.rate=.9;speechSynthesis.speak(u)}
 
 /* ===== Tiến độ ===== */
 const LS='hsk79_pink';
@@ -126,7 +88,7 @@ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dat
 function go(t){stop();TAB=t;app.className='wrap';hdr();({home:vHome,vocab:vVocab,gram:vGram,read:vRead,exam:vExam,wrong:vWrong})[t]();scrollTo(0,0)}
 let TI=null;
 function timer(m){stop();let s=m*60;TI=setInterval(()=>{s--;$('tm').textContent='⏱ '+String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0');if(s<=0){stop();alert('⏰ Hết giờ! Hãy nộp bài.')}},1000)}
-function stop(){clearInterval(TI);TI=null;$('tm').textContent='';stopAudio()}
+function stop(){clearInterval(TI);TI=null;$('tm').textContent='';if(window.speechSynthesis)speechSynthesis.cancel()}
 
 /* ===== Trang chủ ===== */
 function histT(){return S.hist.length?`<table><tr><th>Ngày</th><th>Bài</th><th>Điểm</th></tr>${S.hist.slice(-8).reverse().map(h=>`<tr><td>${h.d}</td><td>${h.l}</td><td><b>${h.p}%</b></td></tr>`).join('')}</table>`:'<p><small>Chưa có lần làm đề nào.</small></p>'}
@@ -149,7 +111,7 @@ function mk(t,n=10,L){return(L||pick(n)).map(x=>{const k='v:'+x.w,lb=`${x.w} –
  if(t==='w')return{k,L:lb,h:`Từ nào có nghĩa: “${x.m}”?`,opts:sh([x.w,...distract(x,y=>y.w)]),a:x.w,exp:ex,sp:x.w,word:x};
  if(t==='l')return{k,L:lb,h:'🎧 Nghe và chọn từ đúng',listen:x.w,opts:sh([x.w,...distract(x,y=>y.w)]),a:x.w,exp:ex,word:x};
  return{k,L:lb,h:`Gõ chữ Hán của từ: “${x.m}”`,py:x.p,type:1,a:x.w,exp:ex,sp:x.w,word:x}})}
-function fq(x){return{k:'f:'+x.q,L:x.q,h:'Chọn từ thích hợp điền vào chỗ trống',ctx:x.q.replace('___','<u>   </u>'),opts:sh(x.o),a:x.o[0],exp:x.e||'',sp:x.q.replace('___',x.o[0])}}
+function fq(x){return{k:'f:'+x.q,L:x.q,h:'Chọn từ thích hợp điền vào chỗ trống',ctx:x.q.replace('___','<u>　　　</u>'),opts:sh(x.o),a:x.o[0],exp:x.e||'',sp:x.q.replace('___',x.o[0])}}
 function mkFill(n=10){return sh([...FF,...F2]).slice(0,n).map(fq)}
 const MODES=[
 ['🃏 Học thẻ','Lật thẻ, tự đánh giá nhớ hay chưa',()=>cards()],
@@ -219,7 +181,7 @@ ${QZ.wr.length?`<div class="ctx" style="text-align:left"><b>Cần ôn lại:</b>
 <button class="btn p" onclick="quiz(sh(QZ.l),QZ.title)">Làm lại</button><button class="btn w" onclick="go(TAB)">Quay lại</button></div>`}
 
 /* ===== Ngữ pháp ===== */
-function gq(g){return g.q.map(r=>({k:'g:'+r[0],L:r[0],h:g.t,ctx:r[0].replace('___','<u>   </u>'),opts:sh(r[1]),a:r[1][0],exp:(r[2]||'')+'<br><small>Cấu trúc: '+g.f+'</small>',sp:r[0].replace('___',r[1][0])}))}
+function gq(g){return g.q.map(r=>({k:'g:'+r[0],L:r[0],h:g.t,ctx:r[0].replace('___','<u>　　　</u>'),opts:sh(r[1]),a:r[1][0],exp:(r[2]||'')+'<br><small>Cấu trúc: '+g.f+'</small>',sp:r[0].replace('___',r[1][0])}))}
 function vGram(){if(!GG.length){app.innerHTML='<div class="card">⚠️ Chưa đọc được file grammar.js.</div>';return}
 app.innerHTML=`<div class="card"><b>📐 ${GG.length} điểm ngữ pháp HSK 7–9</b> <button class="btn p" onclick="quiz(sh(GG.flatMap(gq)).slice(0,12),'Ngữ pháp tổng hợp')">▶ Luyện trộn 12 câu</button></div>
 <div class="grid">${GG.map((g,i)=>`<div class="tile" onclick="gDetail(${i})"><b>${g.t}</b><small>${g.m}</small></div>`).join('')}</div>`}
