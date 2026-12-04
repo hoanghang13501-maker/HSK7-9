@@ -54,7 +54,6 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px
 <script src="passages.js"></script>
 <script src="grammar.js"></script>
 <script>
-/* ===== Dữ liệu ===== */
 const $=id=>document.getElementById(id),app=$('app');
 const VV=typeof VOCAB!=='undefined'?VOCAB:[],II=typeof IDIOM!=='undefined'?IDIOM:[],FF=typeof FILL!=='undefined'?FILL:[],
 SS=typeof SETS!=='undefined'?SETS:{},PP=typeof PASS!=='undefined'?PASS:{},GG=typeof GRAM!=='undefined'?GRAM:[],F2=typeof FILL2!=='undefined'?FILL2:[];
@@ -62,15 +61,48 @@ const W=[...VV.map(v=>({w:v[0],p:v[1],m:v[2],g:'v'})),...II.map(v=>({w:v[0],p:v[
 const BNO={1:'BDGFE',2:'FEDGA',3:'EBGDF',4:'BAGDE',5:'EBDAF'};
 const NM=s=>(SS[s]&&SS[s].name)||('Bắc Ngữ '+s);
 
-/* ===== Tiện ích ===== */
 const sh=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const norm=s=>String(s||'').replace(/[\s，。、,.;；：:！!？?“”"'‘’（）()《》…—·\-]/g,'');
 const br=s=>String(s).replace(/\n/g,'<br>');
 function day(o){const d=new Date(Date.now()+o*864e5);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
 const today=()=>day(0);
-function say(t){if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';u.rate=.9;speechSynthesis.speak(u)}
 
-/* ===== Tiến độ ===== */
+let _aud=null,_zhV=null;
+function _loadV(){
+  if(!window.speechSynthesis)return;
+  const vs=speechSynthesis.getVoices();
+  const isCN=v=>/^zh[-_]CN/i.test(v.lang);
+  _zhV=vs.find(v=>isCN(v)&&/Xiaoxiao|Yunxi|Google|Tingting|Natural|Online/i.test(v.name))
+    ||vs.find(isCN)
+    ||vs.find(v=>/^zh/i.test(v.lang)&&!/TW|HK|MO/i.test(v.lang));
+}
+if(window.speechSynthesis){_loadV();speechSynthesis.onvoiceschanged=_loadV}
+function _sayTTS(t){
+  if(!window.speechSynthesis)return;
+  speechSynthesis.cancel();
+  if(!_zhV)_loadV();
+  const u=new SpeechSynthesisUtterance(t);
+  u.lang='zh-CN';u.rate=0.92;
+  if(_zhV)u.voice=_zhV;
+  speechSynthesis.speak(u);
+}
+function stopAudio(){
+  if(_aud){_aud.onerror=null;_aud.pause();_aud.src='';_aud=null}
+  if(window.speechSynthesis)speechSynthesis.cancel();
+}
+function say(t){
+  const clean=String(t||'').replace(/\(.*?\)|（.*?）|\[.*?\]/g,'').trim();
+  if(!clean)return;
+  stopAudio();
+  const a=new Audio('https://dict.youdao.com/dictvoice?audio='+encodeURIComponent(clean)+'&le=zh');
+  _aud=a;
+  let fb=false;
+  const fallback=()=>{if(fb||_aud!==a)return;fb=true;_sayTTS(clean)};
+  a.onerror=fallback;
+  const p=a.play();
+  if(p&&p.catch)p.catch(fallback);
+}
+
 const LS='hsk79_pink';
 let S=Object.assign({xp:0,streak:0,last:'',lv:{},wrong:{},hist:[],rd:{}},JSON.parse(localStorage.getItem(LS)||'{}'));
 const save=()=>localStorage.setItem(LS,JSON.stringify(S));
@@ -78,7 +110,6 @@ function done(xp){const t=today();if(S.last!==t){S.streak=S.last===day(-1)?S.str
 function bad(k,label,t){const w=S.wrong[k]||{n:0};S.wrong[k]={t,label,n:w.n+1}}
 function good(k){delete S.wrong[k]}
 
-/* ===== Điều hướng ===== */
 const TABS=[['home','🏠 Trang chủ'],['vocab','📘 Từ vựng'],['gram','📐 Ngữ pháp'],['read','📖 Đọc hiểu'],['exam','📝 Luyện đề'],['wrong','📕 Sổ sai']];
 let TAB='home';
 $('nav').innerHTML=TABS.map(([k,n])=>`<button data-k="${k}" onclick="go('${k}')">${n}</button>`).join('');
@@ -88,9 +119,8 @@ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dat
 function go(t){stop();TAB=t;app.className='wrap';hdr();({home:vHome,vocab:vVocab,gram:vGram,read:vRead,exam:vExam,wrong:vWrong})[t]();scrollTo(0,0)}
 let TI=null;
 function timer(m){stop();let s=m*60;TI=setInterval(()=>{s--;$('tm').textContent='⏱ '+String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0');if(s<=0){stop();alert('⏰ Hết giờ! Hãy nộp bài.')}},1000)}
-function stop(){clearInterval(TI);TI=null;$('tm').textContent='';if(window.speechSynthesis)speechSynthesis.cancel()}
+function stop(){clearInterval(TI);TI=null;$('tm').textContent='';stopAudio()}
 
-/* ===== Trang chủ ===== */
 function histT(){return S.hist.length?`<table><tr><th>Ngày</th><th>Bài</th><th>Điểm</th></tr>${S.hist.slice(-8).reverse().map(h=>`<tr><td>${h.d}</td><td>${h.l}</td><td><b>${h.p}%</b></td></tr>`).join('')}</table>`:'<p><small>Chưa có lần làm đề nào.</small></p>'}
 function vHome(){
 app.innerHTML=`<div class="card"><h2 style="margin:0;color:var(--acd)">Chào bạn 🌸</h2>
@@ -101,7 +131,6 @@ app.innerHTML=`<div class="card"><h2 style="margin:0;color:var(--acd)">Chào b�
 <div class="card"><b>📊 Lịch sử làm đề</b>${histT()}</div>`}
 function quickVocab(){TAB='vocab';hdr();MODES[7][2]()}
 
-/* ===== Từ vựng ===== */
 let VSET='all';
 function pool(){return VSET==='v'?W.filter(x=>x.g==='v'):VSET==='i'?W.filter(x=>x.g==='i'):VSET==='new'?W.filter(x=>!(S.lv[x.w]>=2)):W}
 function pick(n){const P=pool();return[...sh(P.filter(x=>!(S.lv[x.w]>=2))),...sh(P.filter(x=>S.lv[x.w]>=2))].slice(0,n)}
@@ -111,7 +140,7 @@ function mk(t,n=10,L){return(L||pick(n)).map(x=>{const k='v:'+x.w,lb=`${x.w} –
  if(t==='w')return{k,L:lb,h:`Từ nào có nghĩa: “${x.m}”?`,opts:sh([x.w,...distract(x,y=>y.w)]),a:x.w,exp:ex,sp:x.w,word:x};
  if(t==='l')return{k,L:lb,h:'🎧 Nghe và chọn từ đúng',listen:x.w,opts:sh([x.w,...distract(x,y=>y.w)]),a:x.w,exp:ex,word:x};
  return{k,L:lb,h:`Gõ chữ Hán của từ: “${x.m}”`,py:x.p,type:1,a:x.w,exp:ex,sp:x.w,word:x}})}
-function fq(x){return{k:'f:'+x.q,L:x.q,h:'Chọn từ thích hợp điền vào chỗ trống',ctx:x.q.replace('___','<u>　　　</u>'),opts:sh(x.o),a:x.o[0],exp:x.e||'',sp:x.q.replace('___',x.o[0])}}
+function fq(x){return{k:'f:'+x.q,L:x.q,h:'Chọn từ thích hợp điền vào chỗ trống',ctx:x.q.replace('___','<u>   </u>'),opts:sh(x.o),a:x.o[0],exp:x.e||'',sp:x.q.replace('___',x.o[0])}}
 function mkFill(n=10){return sh([...FF,...F2]).slice(0,n).map(fq)}
 const MODES=[
 ['🃏 Học thẻ','Lật thẻ, tự đánh giá nhớ hay chưa',()=>cards()],
@@ -130,7 +159,6 @@ app.innerHTML=`<div class="card"><b>Nhóm:</b> ${[['all','Tất cả'],['v','T�
 function listW(q){q=q.trim().toLowerCase();const L=pool().filter(x=>!q||(x.w+x.p+x.m).toLowerCase().includes(q));
 $('wl').innerHTML=`<table>${L.map(x=>`<tr><td style="font-size:18px">${x.w}</td><td>${x.p}</td><td>${x.m}</td><td>${S.lv[x.w]>=2?'<span class="tag">✓ thuộc</span>':''}<button class="btn w" onclick="say('${x.w}')">🔊</button></td></tr>`).join('')}</table>`}
 
-/* Thẻ học */
 let CD=null;
 function cards(){CD={l:pick(20),i:0};card()}
 function card(){const x=CD.l[CD.i];
@@ -141,7 +169,6 @@ app.innerHTML=`<div class="card"><button class="btn w" onclick="go(TAB)">✖ Tho
 function rate(r){const x=CD.l[CD.i];S.lv[x.w]=r===0?0:r===1?Math.max(1,S.lv[x.w]||0):2;save();CD.i++;
 if(CD.i<CD.l.length)card();else{done(20);alert('Xong 20 thẻ! +20 XP 🌸');go(TAB)}}
 
-/* Nối từ */
 let MT=null;
 function matchG(){const l=pick(6);MT={l,L:sh(l),R:sh(l),sel:null,mt:[],err:0};drawM()}
 function drawM(){
@@ -153,7 +180,6 @@ if(a.w!==b.w){MT.err++;bad('v:'+a.w,a.w+' – '+a.m,'v');save();$('mr'+i).classL
 MT.mt.push(a.w);S.lv[a.w]=(S.lv[a.w]||0)+1;good('v:'+a.w);save();say(a.w);MT.sel=null;drawM();
 if(MT.mt.length===MT.l.length)setTimeout(()=>{done(30);app.innerHTML=`<div class="card" style="text-align:center"><div class="big">🎉</div><p>Nối xong! Sai ${MT.err} lần · +30 XP</p><button class="btn p" onclick="matchG()">Ván mới</button><button class="btn w" onclick="go(TAB)">Quay lại</button></div>`},600)}
 
-/* ===== Bộ máy câu hỏi chung ===== */
 let QZ=null;
 function quiz(list,title){if(!list.length){alert('Không có câu hỏi.');return}stop();QZ={l:list,i:0,c:0,wr:[],title:title||'Luyện tập'};showQ()}
 function showQ(){const q=QZ.l[QZ.i];QZ.done=0;
@@ -180,8 +206,7 @@ app.innerHTML=`<div class="card" style="text-align:center"><div class="big">${p}
 ${QZ.wr.length?`<div class="ctx" style="text-align:left"><b>Cần ôn lại:</b><br>${QZ.wr.join('<br>')}</div>`:'<p>Tuyệt vời, không sai câu nào 🌸</p>'}
 <button class="btn p" onclick="quiz(sh(QZ.l),QZ.title)">Làm lại</button><button class="btn w" onclick="go(TAB)">Quay lại</button></div>`}
 
-/* ===== Ngữ pháp ===== */
-function gq(g){return g.q.map(r=>({k:'g:'+r[0],L:r[0],h:g.t,ctx:r[0].replace('___','<u>　　　</u>'),opts:sh(r[1]),a:r[1][0],exp:(r[2]||'')+'<br><small>Cấu trúc: '+g.f+'</small>',sp:r[0].replace('___',r[1][0])}))}
+function gq(g){return g.q.map(r=>({k:'g:'+r[0],L:r[0],h:g.t,ctx:r[0].replace('___','<u>   </u>'),opts:sh(r[1]),a:r[1][0],exp:(r[2]||'')+'<br><small>Cấu trúc: '+g.f+'</small>',sp:r[0].replace('___',r[1][0])}))}
 function vGram(){if(!GG.length){app.innerHTML='<div class="card">⚠️ Chưa đọc được file grammar.js.</div>';return}
 app.innerHTML=`<div class="card"><b>📐 ${GG.length} điểm ngữ pháp HSK 7–9</b> <button class="btn p" onclick="quiz(sh(GG.flatMap(gq)).slice(0,12),'Ngữ pháp tổng hợp')">▶ Luyện trộn 12 câu</button></div>
 <div class="grid">${GG.map((g,i)=>`<div class="tile" onclick="gDetail(${i})"><b>${g.t}</b><small>${g.m}</small></div>`).join('')}</div>`}
@@ -191,7 +216,6 @@ app.innerHTML=`<div class="card"><button class="btn w" onclick="go('gram')">← 
 <h3>Ví dụ</h3>${g.ex.map(e=>`<p><button class="btn w" onclick="say('${e[0]}')">🔊</button> <b style="font-size:18px">${e[0]}</b><br><small>${e[1]}</small></p>`).join('')}
 <button class="btn p" onclick="quiz(sh(gq(GG[${i}])),GG[${i}].t)">▶ Luyện tập điểm này</button></div>`}
 
-/* ===== Đọc hiểu & Luyện đề ===== */
 function groupsOf(s){const B=SS[s],G=[];
  B.read.forEach(g=>G.push({s,gs:g.q[0][0],t:g.t,it:g.q.map(r=>({id:`s${s}-${r[0]}`,k:'mc',n:r[0],q:r[1],ctx:r[2],o:r[3].split('|'),a:'ABCD'.indexOf(r[4])}))}));
  const O=B.order||(BNO[s]?{ans:BNO[s],note:'có 1 đoạn cố định',full:BNO[s]}:null);
@@ -247,7 +271,6 @@ function submitEx(){const blank=items().filter(it=>EX.ans[it.id]==null||EX.ans[i
  S.hist.push({d:today(),l:EX.label,p:r.p});done(r.c*10);
  EX.resH=`<div class="card" style="text-align:center"><div class="big">${r.p}%</div><p>Đúng <b>${r.c}/${r.n}</b> · +${r.c*10} XP</p><p><small>Bấm số câu ở trên để xem lại (xanh = đúng, đỏ = sai).</small></p></div>`;drawEx()}
 
-/* ===== Sổ sai ===== */
 function vWrong(){const E=Object.entries(S.wrong),by=t=>E.filter(([k,v])=>v.t===t);
  const sec=(t,n,btn)=>{const L=by(t);return`<div class="card"><b>${n} (${L.length})</b> ${L.length&&btn?btn:''}<table>${L.slice(0,60).map(([k,v])=>`<tr><td>${v.label}</td><td>${v.n}×</td></tr>`).join('')}</table></div>`};
  app.innerHTML=sec('v','📘 Từ vựng sai','<button class="btn p" onclick="revV()">Ôn lại</button>')
