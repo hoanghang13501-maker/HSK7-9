@@ -21,6 +21,7 @@ nav button.on{background:var(--acs);color:var(--acd);font-weight:600}
 .tile:hover{border-color:var(--ac);transform:translateY(-2px)}
 .tile b{display:block;color:var(--acd)}.tile small{color:var(--muted)}
 .btn{border:1px solid transparent;border-radius:22px;padding:8px 16px;font-size:14px;font-weight:600;cursor:pointer;margin:3px}
+.btn.sm{padding:4px 10px;font-size:12px}
 .p{background:var(--ac);color:#fff}.s{background:var(--acs);color:var(--acd)}.w{background:#fff;border-color:var(--line);color:var(--text)}
 .btn:hover{filter:brightness(.96)}
 .opt{display:block;width:100%;text-align:left;padding:10px 14px;margin:7px 0;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:16px;cursor:pointer;color:var(--text)}
@@ -31,10 +32,12 @@ nav button.on{background:var(--acs);color:var(--acd);font-weight:600}
 .bar{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin:8px 0}.bar div{height:100%;background:var(--ac)}
 .ctx{background:var(--acs);border-left:3px solid var(--ac);padding:8px 12px;border-radius:8px;margin:8px 0;white-space:pre-wrap}
 .fb{padding:10px 12px;border-radius:10px;margin-top:10px;border:1px solid var(--line)}
-input.t{width:100%;font-size:17px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;margin:6px 0}
-input.t:focus{outline:none;border-color:var(--ac)}
+input.t,select.t{width:100%;font-size:16px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;margin:6px 0;background:#fff;color:var(--text)}
+input.t:focus,select.t:focus{outline:none;border-color:var(--ac)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
 .tag{display:inline-block;background:var(--acs);color:var(--acd);border-radius:10px;padding:1px 8px;font-size:12px;margin:2px}
-table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px;text-align:left}
+.pos{display:inline-block;background:#f3ece9;color:var(--muted);border-radius:8px;padding:0 6px;font-size:11px;margin-left:4px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px;text-align:left;vertical-align:middle}
 .match{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .split{display:grid;grid-template-columns:52% 1fr;gap:12px;height:calc(100vh - 200px)}
 .pane{overflow:auto;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px 18px}
@@ -42,6 +45,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px
 .navs{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;max-height:70px;overflow:auto}
 .nv{min-width:34px;height:28px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;font-size:12px}
 .nv.d{background:var(--acs)}.nv.c{outline:2px solid var(--ac)}
+.pager{display:flex;justify-content:space-between;align-items:center;margin-top:10px;flex-wrap:wrap;gap:6px}
 @media(max-width:800px){.split{grid-template-columns:1fr;height:auto}.pane.l{max-height:45vh}}
 </style>
 </head>
@@ -51,19 +55,59 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px
 <script src="data1.js"></script>
 <script src="data2.js"></script>
 <script src="data3.js"></script>
+<script src="data4.js"></script>
 <script src="passages.js"></script>
 <script src="grammar.js"></script>
 <script>
 const $=id=>document.getElementById(id),app=$('app');
 const VV=typeof VOCAB!=='undefined'?VOCAB:[],II=typeof IDIOM!=='undefined'?IDIOM:[],FF=typeof FILL!=='undefined'?FILL:[],
-SS=typeof SETS!=='undefined'?SETS:{},PP=typeof PASS!=='undefined'?PASS:{},GG=typeof GRAM!=='undefined'?GRAM:[],F2=typeof FILL2!=='undefined'?FILL2:[];
-const W=[...VV.map(v=>({w:v[0],p:v[1],m:v[2],g:'v'})),...II.map(v=>({w:v[0],p:v[1],m:v[2],g:'i'}))];
+SS=typeof SETS!=='undefined'?SETS:{},PP=typeof PASS!=='undefined'?PASS:{},GG=typeof GRAM!=='undefined'?GRAM:[],F2=typeof FILL2!=='undefined'?FILL2:[],
+V79=typeof VOCAB_79!=='undefined'?VOCAB_79:[],I79=typeof IDIOM_79!=='undefined'?IDIOM_79:[];
+
+const VI_LS='hsk79_vi_v1';
+let VI={};
+try{VI=JSON.parse(localStorage.getItem(VI_LS)||'{}')}catch(e){VI={}}
+const saveVI=()=>{try{localStorage.setItem(VI_LS,JSON.stringify(VI))}catch(e){}};
+
+const CORE_MAP={};
+VV.forEach(v=>{CORE_MAP[v[0]]={p:v[1],m:v[2],g:'v'}});
+II.forEach(v=>{CORE_MAP[v[0]]={p:v[1],m:v[2],g:'i'}});
+
+const W=[];
+const _seenW=new Set();
+const _raw79=[
+  ...V79.map(v=>({w:v[0],p:v[1],m:v[2]||'',pos:v[3]||'',num:v[4]||0,g:'v'})),
+  ...I79.map(v=>({w:v[0],p:v[1],m:v[2]||'',pos:v[3]||'thành ngữ',num:v[4]||0,g:'i'}))
+].sort((a,b)=>(a.num||99999)-(b.num||99999));
+
+_raw79.forEach(x=>{
+  const core=CORE_MAP[x.w];
+  const id=_seenW.has(x.w)?(x.w+'|'+x.p):x.w;
+  _seenW.add(x.w);
+  const m=x.m||(core?core.m:'')||VI[id]||VI[x.w]||'';
+  const u=x.num>=5401?(Math.floor((x.num-5401)/100)+1):0;
+  W.push({id,w:x.w,p:x.p,m,pos:x.pos,g:x.g,num:x.num,u,core:!!core});
+});
+
+[...VV.map(v=>({w:v[0],p:v[1],m:v[2],g:'v'})),...II.map(v=>({w:v[0],p:v[1],m:v[2],g:'i'}))].forEach(x=>{
+  if(!_seenW.has(x.w)){
+    _seenW.add(x.w);
+    W.push({id:x.w,w:x.w,p:x.p,m:x.m,pos:x.g==='i'?'thành ngữ':'',g:x.g,num:0,u:0,core:true});
+  }
+});
+
+const W_BY_ID={};
+W.forEach(x=>{W_BY_ID[x.id]=x});
+const MAX_U=W.reduce((mx,x)=>Math.max(mx,x.u||0),0);
+
 const BNO={1:'BDGFE',2:'FEDGA',3:'EBGDF',4:'BAGDE',5:'EBDAF'};
 const NM=s=>(SS[s]&&SS[s].name)||('Bắc Ngữ '+s);
 
 const sh=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const norm=s=>String(s||'').replace(/[\s，。、,.;；：:！!？?“”"'‘’（）()《》…—·\-]/g,'');
 const br=s=>String(s).replace(/\n/g,'<br>');
+const escH=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const escQ=s=>String(s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');
 function day(o){const d=new Date(Date.now()+o*864e5);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
 const today=()=>day(0);
 
@@ -103,6 +147,70 @@ function say(t){
   if(p&&p.catch)p.catch(fallback);
 }
 
+async function _trGoogle(text){
+  const u='https://translate.googleapis.com/translate_a/single?client=gtx&sl=zh-CN&tl=vi&dt=t&q='+encodeURIComponent(text);
+  const r=await fetch(u);
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const d=await r.json();
+  return (d&&d[0]?d[0].map(s=>s[0]).join(''):'').trim();
+}
+async function _trMyMemory(word){
+  const u='https://api.mymemory.translated.net/get?q='+encodeURIComponent(word)+'&langpair=zh-CN|vi';
+  const r=await fetch(u);
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const d=await r.json();
+  const t=(d&&d.responseData&&d.responseData.translatedText)||'';
+  return /MYMEMORY WARNING/i.test(t)?'':t.trim();
+}
+function _applyMeaning(wordText,meaning){
+  if(!meaning)return;
+  const clean=meaning.replace(/^[\d.\s\-•]+/,'').trim();
+  if(!clean)return;
+  VI[wordText]=clean;
+  W.forEach(x=>{if(x.w===wordText&&!x.m)x.m=clean});
+}
+async function ensureVi(list,onProg){
+  const uniq=[];
+  const seen=new Set();
+  list.forEach(x=>{
+    if(x&&!x.m&&!seen.has(x.w)){seen.add(x.w);uniq.push(x.w)}
+  });
+  if(!uniq.length)return 0;
+  let doneCnt=0;
+  const CHUNK=25;
+  for(let i=0;i<uniq.length;i+=CHUNK){
+    const batch=uniq.slice(i,i+CHUNK);
+    let ok=false;
+    try{
+      const out=await _trGoogle(batch.join('\n'));
+      const lines=out.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+      if(lines.length===batch.length){
+        batch.forEach((w,idx)=>_applyMeaning(w,lines[idx]));
+        ok=true;
+      }
+    }catch(e){}
+    if(!ok){
+      for(const w of batch){
+        try{
+          const one=await _trGoogle(w);
+          if(one)_applyMeaning(w,one);
+        }catch(e){
+          try{
+            const mm=await _trMyMemory(w);
+            if(mm)_applyMeaning(w,mm);
+          }catch(e2){}
+        }
+      }
+    }
+    doneCnt+=batch.length;
+    saveVI();
+    if(onProg)onProg(doneCnt,uniq.length);
+  }
+  return doneCnt;
+}
+
+function meaningOf(x){return x.m||(x.pos?`(${x.pos})`:x.p)}
+
 const LS='hsk79_pink';
 let S=Object.assign({xp:0,streak:0,last:'',lv:{},wrong:{},hist:[],rd:{}},JSON.parse(localStorage.getItem(LS)||'{}'));
 const save=()=>localStorage.setItem(LS,JSON.stringify(S));
@@ -113,7 +221,7 @@ function good(k){delete S.wrong[k]}
 const TABS=[['home','🏠 Trang chủ'],['vocab','📘 Từ vựng'],['gram','📐 Ngữ pháp'],['read','📖 Đọc hiểu'],['exam','📝 Luyện đề'],['wrong','📕 Sổ sai']];
 let TAB='home';
 $('nav').innerHTML=TABS.map(([k,n])=>`<button data-k="${k}" onclick="go('${k}')">${n}</button>`).join('');
-function hdr(){const kn=W.filter(x=>S.lv[x.w]>=2).length,st=(S.last===today()||S.last===day(-1))?S.streak:0;
+function hdr(){const kn=W.filter(x=>S.lv[x.id]>=2||S.lv[x.w]>=2).length,st=(S.last===today()||S.last===day(-1))?S.streak:0;
 $('stat').textContent=`🔥 ${st} ngày · ⭐ ${S.xp} XP · 📘 ${kn}/${W.length} từ đã thuộc`;
 document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.k===TAB))}
 function go(t){stop();TAB=t;app.className='wrap';hdr();({home:vHome,vocab:vVocab,gram:vGram,read:vRead,exam:vExam,wrong:vWrong})[t]();scrollTo(0,0)}
@@ -129,56 +237,167 @@ app.innerHTML=`<div class="card"><h2 style="margin:0;color:var(--acd)">Chào b�
 <button class="btn s" onclick="go('read')">📖 Đọc 1 bài</button><button class="btn w" onclick="go('wrong')">📕 Ôn ${Object.keys(S.wrong).length} mục sai</button></div>
 <div class="grid">${[['📘 Từ vựng',W.length+' từ & thành ngữ','vocab'],['📐 Ngữ pháp',GG.length+' điểm ngữ pháp','gram'],['📖 Đọc hiểu',readGroups().length+' bài đọc','read'],['📝 Luyện đề',Object.keys(SS).length+' bộ đề','exam']].map(([a,b,c])=>`<div class="tile" onclick="go('${c}')"><b>${a}</b><small>${b}</small></div>`).join('')}</div>
 <div class="card"><b>📊 Lịch sử làm đề</b>${histT()}</div>`}
-function quickVocab(){TAB='vocab';hdr();MODES[7][2]()}
+function quickVocab(){TAB='vocab';hdr();startMode(7)}
 
-let VSET='all';
-function pool(){return VSET==='v'?W.filter(x=>x.g==='v'):VSET==='i'?W.filter(x=>x.g==='i'):VSET==='new'?W.filter(x=>!(S.lv[x.w]>=2)):W}
-function pick(n){const P=pool();return[...sh(P.filter(x=>!(S.lv[x.w]>=2))),...sh(P.filter(x=>S.lv[x.w]>=2))].slice(0,n)}
-function distract(x,f){return sh(W.filter(y=>y.w!==x.w&&y.g===x.g)).slice(0,3).map(f)}
-function mk(t,n=10,L){return(L||pick(n)).map(x=>{const k='v:'+x.w,lb=`${x.w} – ${x.m}`,ex=`<b>${x.w}</b> [${x.p}] = ${x.m}`;
- if(t==='m')return{k,L:lb,h:'Chọn nghĩa đúng',big:x.w,py:x.p,opts:sh([x.m,...distract(x,y=>y.m)]),a:x.m,exp:ex,sp:x.w,word:x};
- if(t==='w')return{k,L:lb,h:`Từ nào có nghĩa: “${x.m}”?`,opts:sh([x.w,...distract(x,y=>y.w)]),a:x.w,exp:ex,sp:x.w,word:x};
+let VSET='all',VUNIT='1',VPAGE=1,VQ='';
+if(!MAX_U)VUNIT='all';
+function isKnown(x){return (S.lv[x.id]||S.lv[x.w]||0)>=2}
+function basePool(){
+  if(VUNIT==='core')return W.filter(x=>x.core);
+  if(VUNIT==='all')return W;
+  const u=Number(VUNIT);
+  return W.filter(x=>x.u===u);
+}
+function pool(){
+  const B=basePool();
+  return VSET==='v'?B.filter(x=>x.g==='v'):VSET==='i'?B.filter(x=>x.g==='i'):VSET==='new'?B.filter(x=>!isKnown(x)):B;
+}
+function pick(n){const P=pool();return[...sh(P.filter(x=>!isKnown(x))),...sh(P.filter(isKnown))].slice(0,n)}
+function pickDistractors(x){
+  let src=pool().filter(y=>y.w!==x.w&&y.g===x.g);
+  if(src.length<3)src=W.filter(y=>y.w!==x.w&&y.g===x.g);
+  return sh(src).slice(0,3);
+}
+async function prepareWords(list,needDistract){
+  const bag=[];
+  list.forEach(x=>{bag.push(x);if(needDistract)pickDistractors(x).forEach(d=>bag.push(d))});
+  const missing=bag.filter(x=>!x.m).length;
+  if(missing){
+    app.innerHTML=`<div class="card" style="text-align:center"><h3 style="color:var(--acd)">🌐 Đang tự dịch nghĩa tiếng Việt…</h3><p id="trp">Đang xử lý ${missing} từ mới (chỉ dịch 1 lần rồi lưu sẵn trên trình duyệt)</p></div>`;
+    await ensureVi(bag,(d,tot)=>{const el=$('trp');if(el)el.textContent=`Đã dịch ${d}/${tot} từ…`});
+  }
+}
+function distract(x,f){
+  let src=pool().filter(y=>y.w!==x.w&&y.g===x.g&&y.m);
+  if(src.length<3)src=W.filter(y=>y.w!==x.w&&y.g===x.g&&y.m);
+  if(src.length<3)src=W.filter(y=>y.w!==x.w&&y.g===x.g);
+  return sh(src).slice(0,3).map(f);
+}
+function mk(t,n=10,L){return(L||pick(n)).map(x=>{
+ const m=meaningOf(x),k='v:'+x.id,lb=`${x.w} – ${m}`,ex=`<b>${x.w}</b> [${x.p}]${x.pos?' <i>('+x.pos+')</i>':''} = ${m}`;
+ if(t==='m')return{k,L:lb,h:'Chọn nghĩa đúng',big:x.w,py:x.p+(x.pos?' · '+x.pos:''),opts:sh([m,...distract(x,y=>meaningOf(y))]),a:m,exp:ex,sp:x.w,word:x};
+ if(t==='w')return{k,L:lb,h:`Từ nào có nghĩa: “${m}”?`,opts:sh([x.w,...distract(x,y=>y.w)]),a:x.w,exp:ex,sp:x.w,word:x};
  if(t==='l')return{k,L:lb,h:'🎧 Nghe và chọn từ đúng',listen:x.w,opts:sh([x.w,...distract(x,y=>y.w)]),a:x.w,exp:ex,word:x};
- return{k,L:lb,h:`Gõ chữ Hán của từ: “${x.m}”`,py:x.p,type:1,a:x.w,exp:ex,sp:x.w,word:x}})}
+ return{k,L:lb,h:`Gõ chữ Hán của từ: “${m}”`,py:x.p+(x.pos?' · '+x.pos:''),type:1,a:x.w,exp:ex,sp:x.w,word:x}})}
 function fq(x){return{k:'f:'+x.q,L:x.q,h:'Chọn từ thích hợp điền vào chỗ trống',ctx:x.q.replace('___','<u>   </u>'),opts:sh(x.o),a:x.o[0],exp:x.e||'',sp:x.q.replace('___',x.o[0])}}
 function mkFill(n=10){return sh([...FF,...F2]).slice(0,n).map(fq)}
+
 const MODES=[
-['🃏 Học thẻ','Lật thẻ, tự đánh giá nhớ hay chưa',()=>cards()],
-['🎯 Chọn nghĩa','Nhìn chữ Hán → chọn nghĩa',()=>quiz(mk('m'),'Chọn nghĩa')],
-['🔤 Chọn từ','Nhìn nghĩa → chọn chữ Hán',()=>quiz(mk('w'),'Chọn từ')],
-['🎧 Nghe chọn từ','Nghe máy đọc → chọn từ',()=>quiz(mk('l'),'Nghe chọn từ')],
-['✍️ Điền vào câu','Chọn từ/thành ngữ hợp câu',()=>quiz(mkFill(),'Điền vào câu')],
-['🔗 Nối từ','Nối chữ Hán với nghĩa',()=>matchG()],
-['⌨️ Gõ chữ Hán','Nhìn nghĩa + pinyin → gõ từ',()=>quiz(mk('t'),'Gõ chữ Hán')],
-['🌈 Tổng hợp','Trộn mọi dạng bài',()=>quiz(sh([...mk('m',4),...mk('w',3),...mk('l',3),...mkFill(4),...mk('t',2)]),'Tổng hợp')]];
-function startMode(i){if(pool().length<4){alert('Nhóm này cần ít nhất 4 từ.');return}MODES[i][2]()}
-function vVocab(){const P=pool();
-app.innerHTML=`<div class="card"><b>Nhóm:</b> ${[['all','Tất cả'],['v','Từ vựng'],['i','Thành ngữ'],['new','Chưa thuộc']].map(([k,n])=>`<button class="btn ${VSET===k?'p':'w'}" onclick="VSET='${k}';vVocab()">${n}</button>`).join('')} <small>(${P.length} từ)</small></div>
-<div class="grid">${MODES.map((m,i)=>`<div class="tile" onclick="startMode(${i})"><b>${m[0]}</b><small>${m[1]}</small></div>`).join('')}</div>
-<div class="card"><input class="t" placeholder="🔎 Tìm từ, pinyin hoặc nghĩa…" oninput="listW(this.value)"><div id="wl"></div></div>`;listW('')}
-function listW(q){q=q.trim().toLowerCase();const L=pool().filter(x=>!q||(x.w+x.p+x.m).toLowerCase().includes(q));
-$('wl').innerHTML=`<table>${L.map(x=>`<tr><td style="font-size:18px">${x.w}</td><td>${x.p}</td><td>${x.m}</td><td>${S.lv[x.w]>=2?'<span class="tag">✓ thuộc</span>':''}<button class="btn w" onclick="say('${x.w}')">🔊</button></td></tr>`).join('')}</table>`}
+['🃏 Học thẻ','Lật thẻ, tự đánh giá nhớ hay chưa',async()=>{const L=pick(20);await prepareWords(L,false);cards(L)}],
+['🎯 Chọn nghĩa','Nhìn chữ Hán → chọn nghĩa',async()=>{const L=pick(10);await prepareWords(L,true);quiz(mk('m',10,L),'Chọn nghĩa')}],
+['🔤 Chọn từ','Nhìn nghĩa → chọn chữ Hán',async()=>{const L=pick(10);await prepareWords(L,false);quiz(mk('w',10,L),'Chọn từ')}],
+['🎧 Nghe chọn từ','Nghe máy đọc → chọn từ',async()=>{const L=pick(10);await prepareWords(L,false);quiz(mk('l',10,L),'Nghe chọn từ')}],
+['✍️ Điền vào câu','Chọn từ/thành ngữ hợp câu',()=>{quiz(mkFill(),'Điền vào câu')}],
+['🔗 Nối từ','Nối chữ Hán với nghĩa',async()=>{const L=pick(6);await prepareWords(L,false);matchG(L)}],
+['⌨️ Gõ chữ Hán','Nhìn nghĩa + pinyin → gõ từ',async()=>{const L=pick(10);await prepareWords(L,false);quiz(mk('t',10,L),'Gõ chữ Hán')}],
+['🌈 Tổng hợp','Trộn mọi dạng bài',async()=>{const L1=pick(4),L2=pick(3),L3=pick(3),L4=pick(2);await prepareWords([...L1,...L2,...L3,...L4],true);quiz(sh([...mk('m',4,L1),...mk('w',3,L2),...mk('l',3,L3),...mkFill(4),...mk('t',2,L4)]),'Tổng hợp')}]];
+
+function startMode(i){
+  if(i!==4&&pool().length<4){alert('Nhóm này cần ít nhất 4 từ. Hãy chọn bài khác hoặc chọn “Tất cả”.');return}
+  MODES[i][2]();
+}
+
+function unitOptions(){
+  let h=`<option value="all"${VUNIT==='all'?' selected':''}>📚 Tất cả HSK 7–9 (${W.length} từ)</option>`;
+  h+=`<option value="core"${VUNIT==='core'?' selected':''}>⭐ Bộ cốt lõi có sẵn nghĩa (${W.filter(x=>x.core).length} từ)</option>`;
+  for(let u=1;u<=MAX_U;u++){
+    const st=5401+(u-1)*100,en=Math.min(11000,st+99);
+    const ul=W.filter(x=>x.u===u),tr=ul.filter(x=>x.m).length,kn=ul.filter(isKnown).length;
+    h+=`<option value="${u}"${String(VUNIT)===String(u)?' selected':''}>Bài ${u} (${st}–${en}) · ${kn}/${ul.length} thuộc · ${tr}/${ul.length} đã dịch</option>`;
+  }
+  return h;
+}
+
+async function translateBatchUI(){
+  const missing=pool().filter(x=>!x.m).slice(0,100);
+  if(!missing.length){alert('Tất cả các từ trong nhóm đang chọn đều đã có nghĩa tiếng Việt rồi 🌸');return}
+  const btn=$('trBtn');
+  if(btn){btn.disabled=true;btn.textContent='⏳ Đang dịch 0/'+missing.length+'…'}
+  await ensureVi(missing,(d,tot)=>{if(btn)btn.textContent=`⏳ Đang dịch ${d}/${tot}…`});
+  vVocab();
+}
+
+async function trOne(id){
+  const x=W_BY_ID[id];
+  if(!x)return;
+  await ensureVi([x]);
+  listW(VQ,VPAGE);
+}
+
+function exportData4(){
+  const v79=W.filter(x=>x.num>=5401&&x.g==='v').map(x=>[x.w,x.p,x.m||'',x.pos||'',x.num]);
+  const i79=W.filter(x=>x.num>=5401&&x.g==='i').map(x=>[x.w,x.p,x.m||'',x.pos||'',x.num]);
+  const content='/* HSK 7-9 Official Vocabulary (5401-11000) */\n'
+    +'const VOCAB_79='+JSON.stringify(v79)+';\n'
+    +'const IDIOM_79='+JSON.stringify(i79)+';\n';
+  const blob=new Blob([content],{type:'application/javascript;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='data4.js';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
+function vVocab(){
+  const P=pool(),trCnt=P.filter(x=>x.m).length,missCnt=P.length-trCnt;
+  app.innerHTML=`<div class="card">
+    <div class="row"><b>Chọn bài:</b>
+      <select class="t" style="max-width:440px;margin:0" onchange="VUNIT=this.value;VPAGE=1;vVocab()">${unitOptions()}</select>
+    </div>
+    <div class="row"><b>Lọc:</b> ${[['all','Tất cả'],['v','Từ vựng'],['i','Thành ngữ'],['new','Chưa thuộc']].map(([k,n])=>`<button class="btn ${VSET===k?'p':'w'}" onclick="VSET='${k}';VPAGE=1;vVocab()">${n}</button>`).join('')}
+      <small>(${P.length} từ · đã có nghĩa ${trCnt}/${P.length})</small>
+    </div>
+    <div class="row">
+      ${missCnt?`<button class="btn s sm" id="trBtn" onclick="translateBatchUI()">🌐 Dịch nhanh ${Math.min(100,missCnt)} từ trong bài này</button>`:'<span class="tag">✓ Bài này đã đủ nghĩa tiếng Việt</span>'}
+      <button class="btn w sm" onclick="exportData4()">💾 Tải file data4.js (kèm nghĩa đã dịch)</button>
+    </div>
+  </div>
+  <div class="grid">${MODES.map((m,i)=>`<div class="tile" onclick="startMode(${i})"><b>${m[0]}</b><small>${m[1]}</small></div>`).join('')}</div>
+  <div class="card"><input class="t" id="vq" value="${escH(VQ)}" placeholder="🔎 Tìm chữ Hán, pinyin, nghĩa hoặc số thứ tự (VD: 5401)…" oninput="VQ=this.value;VPAGE=1;listW(this.value,1)"><div id="wl"></div></div>`;
+  listW(VQ,VPAGE);
+}
+
+function listW(q,pg=1){
+  q=String(q||'').trim().toLowerCase();
+  const all=pool().filter(x=>!q||(x.w+x.p+x.m+(x.num||'')).toLowerCase().includes(q));
+  const PER=50,pages=Math.max(1,Math.ceil(all.length/PER));
+  VPAGE=Math.max(1,Math.min(pages,pg));
+  const L=all.slice((VPAGE-1)*PER,VPAGE*PER);
+  const rows=L.map(x=>`<tr>
+    <td style="font-size:18px;white-space:nowrap">${x.w}${x.num?`<br><small style="font-size:11px;color:var(--muted)">#${x.num}</small>`:''}</td>
+    <td>${x.p}${x.pos?`<span class="pos">${x.pos}</span>`:''}</td>
+    <td>${x.m?escH(x.m):`<button class="btn w sm" onclick="trOne('${escQ(x.id)}')">🌐 Dịch</button>`}</td>
+    <td style="white-space:nowrap">${isKnown(x)?'<span class="tag">✓ thuộc</span>':''}<button class="btn w sm" onclick="say('${escQ(x.w)}')">🔊</button></td>
+  </tr>`).join('');
+  $('wl').innerHTML=`<p style="margin:4px 0"><small>Hiển thị ${L.length} / ${all.length} từ (trang ${VPAGE}/${pages})</small></p>
+  <table>${rows}</table>
+  ${pages>1?`<div class="pager">
+    <button class="btn w sm" ${VPAGE<=1?'disabled':''} onclick="listW(VQ,${VPAGE-1})">◀ Trang trước</button>
+    <small>Trang ${VPAGE} / ${pages}</small>
+    <button class="btn w sm" ${VPAGE>=pages?'disabled':''} onclick="listW(VQ,${VPAGE+1})">Trang sau ▶</button>
+  </div>`:''}`;
+}
 
 let CD=null;
-function cards(){CD={l:pick(20),i:0};card()}
+function cards(L){CD={l:L||pick(20),i:0};card()}
 function card(){const x=CD.l[CD.i];
 app.innerHTML=`<div class="card"><button class="btn w" onclick="go(TAB)">✖ Thoát</button> Thẻ ${CD.i+1}/${CD.l.length}<div class="bar"><div style="width:${CD.i/CD.l.length*100}%"></div></div></div>
-<div class="card" style="min-height:240px;cursor:pointer;text-align:center" onclick="$('bk').style.display='block';say('${x.w}')">
-<div class="big">${x.w}</div><div id="bk" style="display:none"><div class="py">${x.p}</div><p style="font-size:20px">${x.m}</p></div><small>Bấm vào thẻ để lật</small></div>
+<div class="card" style="min-height:240px;cursor:pointer;text-align:center" onclick="$('bk').style.display='block';say('${escQ(x.w)}')">
+<div class="big">${x.w}</div><div id="bk" style="display:none"><div class="py">${x.p}${x.pos?' · '+x.pos:''}</div><p style="font-size:20px">${escH(meaningOf(x))}</p></div><small>Bấm vào thẻ để lật & nghe phát âm</small></div>
 <div style="text-align:center"><button class="btn w" onclick="rate(0)">😕 Chưa nhớ</button><button class="btn s" onclick="rate(1)">🙂 Hơi nhớ</button><button class="btn p" onclick="rate(2)">😊 Đã thuộc</button></div>`}
-function rate(r){const x=CD.l[CD.i];S.lv[x.w]=r===0?0:r===1?Math.max(1,S.lv[x.w]||0):2;save();CD.i++;
-if(CD.i<CD.l.length)card();else{done(20);alert('Xong 20 thẻ! +20 XP 🌸');go(TAB)}}
+function rate(r){const x=CD.l[CD.i];S.lv[x.id]=r===0?0:r===1?Math.max(1,S.lv[x.id]||0):2;save();CD.i++;
+if(CD.i<CD.l.length)card();else{done(20);alert('Xong '+CD.l.length+' thẻ! +20 XP 🌸');go(TAB)}}
 
 let MT=null;
-function matchG(){const l=pick(6);MT={l,L:sh(l),R:sh(l),sel:null,mt:[],err:0};drawM()}
+function matchG(L){const l=L||pick(6);MT={l,L:sh(l),R:sh(l),sel:null,mt:[],err:0};drawM()}
 function drawM(){
 app.innerHTML=`<div class="card"><button class="btn w" onclick="go(TAB)">✖ Thoát</button> <b>🔗 Nối từ với nghĩa</b> · đúng ${MT.mt.length}/${MT.l.length} · sai ${MT.err}<br><small>Bấm một từ bên trái, rồi bấm nghĩa tương ứng bên phải.</small></div>
-<div class="match"><div>${MT.L.map((x,i)=>`<button class="opt ${MT.mt.includes(x.w)?'ok':MT.sel===i?'sel':''}" ${MT.mt.includes(x.w)?'disabled':''} onclick="MT.sel=${i};drawM()" style="font-size:20px">${x.w}</button>`).join('')}</div>
-<div>${MT.R.map((x,i)=>`<button class="opt ${MT.mt.includes(x.w)?'ok':''}" id="mr${i}" ${MT.mt.includes(x.w)?'disabled':''} onclick="mR(${i})">${x.m}</button>`).join('')}</div></div>`}
+<div class="match"><div>${MT.L.map((x,i)=>`<button class="opt ${MT.mt.includes(x.id)?'ok':MT.sel===i?'sel':''}" ${MT.mt.includes(x.id)?'disabled':''} onclick="MT.sel=${i};drawM()" style="font-size:20px">${x.w}</button>`).join('')}</div>
+<div>${MT.R.map((x,i)=>`<button class="opt ${MT.mt.includes(x.id)?'ok':''}" id="mr${i}" ${MT.mt.includes(x.id)?'disabled':''} onclick="mR(${i})">${escH(meaningOf(x))}</button>`).join('')}</div></div>`}
 function mR(i){if(MT.sel===null)return;const a=MT.L[MT.sel],b=MT.R[i];
-if(a.w!==b.w){MT.err++;bad('v:'+a.w,a.w+' – '+a.m,'v');save();$('mr'+i).classList.add('no');MT.sel=null;setTimeout(drawM,500);return}
-MT.mt.push(a.w);S.lv[a.w]=(S.lv[a.w]||0)+1;good('v:'+a.w);save();say(a.w);MT.sel=null;drawM();
-if(MT.mt.length===MT.l.length)setTimeout(()=>{done(30);app.innerHTML=`<div class="card" style="text-align:center"><div class="big">🎉</div><p>Nối xong! Sai ${MT.err} lần · +30 XP</p><button class="btn p" onclick="matchG()">Ván mới</button><button class="btn w" onclick="go(TAB)">Quay lại</button></div>`},600)}
+if(a.id!==b.id){MT.err++;bad('v:'+a.id,a.w+' – '+meaningOf(a),'v');save();$('mr'+i).classList.add('no');MT.sel=null;setTimeout(drawM,500);return}
+MT.mt.push(a.id);S.lv[a.id]=(S.lv[a.id]||0)+1;good('v:'+a.id);save();say(a.w);MT.sel=null;drawM();
+if(MT.mt.length===MT.l.length)setTimeout(()=>{done(30);app.innerHTML=`<div class="card" style="text-align:center"><div class="big">🎉</div><p>Nối xong! Sai ${MT.err} lần · +30 XP</p><button class="btn p" onclick="startMode(5)">Ván mới</button><button class="btn w" onclick="go(TAB)">Quay lại</button></div>`},600)}
 
 let QZ=null;
 function quiz(list,title){if(!list.length){alert('Không có câu hỏi.');return}stop();QZ={l:list,i:0,c:0,wr:[],title:title||'Luyện tập'};showQ()}
@@ -186,20 +405,20 @@ function showQ(){const q=QZ.l[QZ.i];QZ.done=0;
 let h=`<div class="card"><button class="btn w" onclick="go(TAB)">✖ Thoát</button> <b>${QZ.title}</b> · Câu ${QZ.i+1}/${QZ.l.length}<div class="bar"><div style="width:${QZ.i/QZ.l.length*100}%"></div></div></div><div class="card"><h3>${q.h}</h3>`;
 if(q.big)h+=`<div class="big">${q.big}</div>`;
 if(q.py)h+=`<div class="py">${q.py}</div>`;
-if(q.listen)h+=`<div style="text-align:center"><button class="btn p" style="font-size:22px" onclick="say('${q.listen}')">🔊 Nghe lại</button></div>`;
+if(q.listen)h+=`<div style="text-align:center"><button class="btn p" style="font-size:22px" onclick="say('${escQ(q.listen)}')">🔊 Nghe lại</button></div>`;
 if(q.ctx)h+=`<div class="ctx" style="font-size:18px">${q.ctx}</div>`;
 if(q.type)h+=`<input class="t" id="ti" placeholder="Gõ chữ Hán…" onkeydown="if(event.key==='Enter')chkT()"><button class="btn p" onclick="chkT()">Kiểm tra</button>`;
-else h+=q.opts.map((o,i)=>`<button class="opt" id="o${i}" onclick="chkO(${i})">${o}</button>`).join('');
+else h+=q.opts.map((o,i)=>`<button class="opt" id="o${i}" onclick="chkO(${i})">${escH(o)}</button>`).join('');
 app.innerHTML=h+'<div id="fb"></div></div>';
 if(q.listen)setTimeout(()=>say(q.listen),300);const ti=$('ti');if(ti)ti.focus()}
 function chkO(i){const q=QZ.l[QZ.i];if(QZ.done)return;QZ.done=1;const ok=q.opts[i]===q.a;
 $('o'+i).classList.add(ok?'ok':'no');q.opts.forEach((o,j)=>{if(o===q.a)$('o'+j).classList.add('ok')});res(ok)}
 function chkT(){const q=QZ.l[QZ.i];if(QZ.done)return;const v=norm($('ti').value);if(!v)return;QZ.done=1;res(v===q.a)}
 function res(ok){const q=QZ.l[QZ.i];
-if(ok){QZ.c++;good(q.k);if(q.word)S.lv[q.word.w]=(S.lv[q.word.w]||0)+1}
-else{bad(q.k,q.L,q.k[0]);QZ.wr.push(q.L);if(q.word)S.lv[q.word.w]=0}
+if(ok){QZ.c++;good(q.k);if(q.word)S.lv[q.word.id]=(S.lv[q.word.id]||0)+1}
+else{bad(q.k,q.L,q.k[0]);QZ.wr.push(q.L);if(q.word)S.lv[q.word.id]=0}
 save();if(q.sp)say(q.sp);
-$('fb').innerHTML=`<div class="fb ${ok?'ok':'no'}"><b>${ok?'✅ Chính xác!':'❌ Chưa đúng'}</b>${!ok?' · Đáp án: <b>'+q.a+'</b>':''}<br>${q.exp||''}</div><button class="btn p" onclick="nxt()">Tiếp tục ➜</button>`}
+$('fb').innerHTML=`<div class="fb ${ok?'ok':'no'}"><b>${ok?'✅ Chính xác!':'❌ Chưa đúng'}</b>${!ok?' · Đáp án: <b>'+escH(q.a)+'</b>':''}<br>${q.exp||''}</div><button class="btn p" onclick="nxt()">Tiếp tục ➜</button>`}
 function nxt(){QZ.i++;if(QZ.i<QZ.l.length)showQ();else endQ()}
 function endQ(){const n=QZ.l.length,p=Math.round(QZ.c/n*100);done(QZ.c*10);
 app.innerHTML=`<div class="card" style="text-align:center"><div class="big">${p}%</div><p>Đúng <b>${QZ.c}/${n}</b> · +${QZ.c*10} XP</p>
@@ -213,7 +432,7 @@ app.innerHTML=`<div class="card"><b>📐 ${GG.length} điểm ngữ pháp HSK 7�
 function gDetail(i){const g=GG[i];
 app.innerHTML=`<div class="card"><button class="btn w" onclick="go('gram')">← Danh sách</button><h2 style="color:var(--acd)">${g.t}</h2>
 <div class="ctx"><b>Cấu trúc:</b> ${g.f}</div><p>${g.m}</p>${g.n?`<p><small>💡 ${g.n}</small></p>`:''}
-<h3>Ví dụ</h3>${g.ex.map(e=>`<p><button class="btn w" onclick="say('${e[0]}')">🔊</button> <b style="font-size:18px">${e[0]}</b><br><small>${e[1]}</small></p>`).join('')}
+<h3>Ví dụ</h3>${g.ex.map(e=>`<p><button class="btn w" onclick="say('${escQ(e[0])}')">🔊</button> <b style="font-size:18px">${e[0]}</b><br><small>${e[1]}</small></p>`).join('')}
 <button class="btn p" onclick="quiz(sh(gq(GG[${i}])),GG[${i}].t)">▶ Luyện tập điểm này</button></div>`}
 
 function groupsOf(s){const B=SS[s],G=[];
@@ -278,8 +497,11 @@ function vWrong(){const E=Object.entries(S.wrong),by=t=>E.filter(([k,v])=>v.t===
  +sec('g','📐 Ngữ pháp sai','<button class="btn p" onclick="revG()">Ôn lại</button>')
  +sec('r','📖 Đọc hiểu / đề sai','')
  +`<button class="btn w" onclick="if(confirm('Xóa toàn bộ tiến độ?')){localStorage.removeItem(LS);location.reload()}">Xóa tiến độ</button>`}
-function revV(){const ws=Object.keys(S.wrong).filter(k=>k.startsWith('v:')).map(k=>W.find(x=>x.w===k.slice(2))).filter(Boolean);
- quiz(sh([...mk('m',0,ws),...mk('w',0,ws)]).slice(0,15),'Ôn từ sai')}
+async function revV(){
+  const ws=Object.keys(S.wrong).filter(k=>k.startsWith('v:')).map(k=>W_BY_ID[k.slice(2)]||W.find(x=>x.w===k.slice(2))).filter(Boolean);
+  await prepareWords(ws,true);
+  quiz(sh([...mk('m',0,ws),...mk('w',0,ws)]).slice(0,15),'Ôn từ sai');
+}
 function revF(){quiz([...FF,...F2].filter(x=>S.wrong['f:'+x.q]).map(fq),'Ôn câu điền sai')}
 function revG(){quiz(GG.flatMap(gq).filter(q=>S.wrong[q.k]),'Ôn ngữ pháp sai')}
 
