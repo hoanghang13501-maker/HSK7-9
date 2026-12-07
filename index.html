@@ -337,7 +337,7 @@ app.innerHTML=`<div class="card"><h2 style="margin:0;color:var(--acd)">Chào b�
 <button class="btn s" onclick="go('trans')">🌐 Dịch 1 bài</button>
 <button class="btn s" onclick="go('score')">📊 Bảng điểm</button>
 <button class="btn w" onclick="go('wrong')">📕 Ôn ${Object.keys(S.wrong).length} mục sai</button></div>
-<div class="grid">${[['📘 Từ vựng',W.length+' từ & thành ngữ','vocab'],['📐 Ngữ pháp',GG.length+' điểm ngữ pháp','gram'],['🎧 Nghe hiểu',listenCount()+' bài nghe · Bắc Ngữ 1–5','listen'],['📖 Đọc hiểu',readGroups().length+' bài đọc','read'],['🌐 Phiên dịch',TR_ALL.length+' bài (Dịch viết & Dịch nói)','trans'],['📝 Luyện đề',Object.keys(SS).length+' bộ đề','exam'],['📊 Bảng điểm','Chấm điểm từng phần & lịch sử','score']].map(([a,b,c])=>`<div class="tile" onclick="go('${c}')"><b>${a}</b><small>${b}</small></div>`).join('')}</div>
+<div class="grid">${[['📘 Từ vựng',W.length+' từ & thành ngữ','vocab'],['📐 Ngữ pháp',GG.length+' điểm ngữ pháp','gram'],['🎧 Nghe hiểu',listenCount()+' bài nghe · 10 bộ đề','listen'],['📖 Đọc hiểu',readGroups().length+' bài đọc','read'],['🌐 Phiên dịch',TR_ALL.length+' bài (Dịch viết & Dịch nói)','trans'],['📝 Luyện đề',Object.keys(SS).length+' bộ đề','exam'],['📊 Bảng điểm','Chấm điểm từng phần & lịch sử','score']].map(([a,b,c])=>`<div class="tile" onclick="go('${c}')"><b>${a}</b><small>${b}</small></div>`).join('')}</div>
 <div class="card"><div class="row" style="justify-content:space-between;margin:0 0 6px"><b>📊 Lịch sử chấm điểm gần đây</b><button class="btn s sm" onclick="go('score')">Xem bảng điểm chi tiết ➜</button></div>${histT(8)}</div>`}
 function quickVocab(){TAB='vocab';hdr();startMode(7)}
 
@@ -514,8 +514,8 @@ app.innerHTML=`<div class="card"><button class="btn w" onclick="go('gram')">← 
 let LX=null,_localAud={};
 function vListen(){
   if(!Object.keys(LS_DATA).length){app.innerHTML='<div class="card">⚠️ Chưa đọc được file listening.js.</div>';return}
-  let h=`<div class="card">🎧 <b>Luyện nghe HSK 7–9 (Bắc Ngữ 1–5)</b> · 40 câu/đề (Đúng/Sai, Hội thoại, Độc thoại & Điền từ).<br>
-  <small>Đủ 5 bộ đề Bắc Ngữ 1–5 kèm file audio MP3 chuẩn theo từng bài, chỉnh tốc độ, tua ±5s và đối chiếu script.</small></div>`;
+  let h=`<div class="card">🎧 <b>Luyện nghe HSK 7–9 (Bắc Ngữ 1–5 & Bắc Đại 1–5)</b> · 40 câu/đề (Đúng/Sai, Hội thoại, Độc thoại & Điền từ).<br>
+  <small>Đủ 10 bộ đề kèm file audio MP3 chuẩn theo từng bài, chỉnh tốc độ, tua ±5s và đối chiếu script.</small></div>`;
   for(const s of Object.keys(LS_DATA)){
     const st=LS_DATA[s];
     h+=`<div class="setbar"><h3>${st.name} ${st.hasMp3?'<span class="tag">🎵 Audio MP3 chuẩn</span>':'<span class="tag">🔊 Đọc tự động / Chọn MP3</span>'}</h3>
