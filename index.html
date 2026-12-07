@@ -96,6 +96,15 @@ textarea.t:focus{outline:none;border-color:var(--ac)}
 .modal h3{margin:0 0 8px;color:var(--acd)}
 .modal label{display:block;font-size:13px;font-weight:600;margin-top:10px;color:var(--text)}
 .ai-hint{background:var(--acs);border-radius:10px;padding:10px 12px;font-size:13px;margin:8px 0;line-height:1.6}
+.ai-sel{border:1px solid var(--line);border-radius:20px;padding:6px 10px;font-size:13px;background:#fff;color:var(--acd);font-weight:600;cursor:pointer;max-width:250px}
+.ai-sel:focus{outline:none;border-color:var(--ac)}
+.ai-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px}
+.ai-tab{border:1px solid var(--line);background:#fff;color:var(--text);border-radius:18px;padding:5px 11px;font-size:13px;cursor:pointer;font-weight:600}
+.ai-tab.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.ai-tab.ok:not(.on){border-color:var(--ok);background:var(--oks);color:#3a6443}
+.ai-chips{display:flex;gap:5px;flex-wrap:wrap;margin:2px 0 6px}
+.ai-chip{border:1px solid var(--line);background:#fffaf8;color:var(--acd);border-radius:12px;padding:2px 8px;font-size:12px;cursor:pointer}
+.ai-chip:hover{border-color:var(--ac);background:var(--acs)}
 @media(max-width:800px){.split{grid-template-columns:1fr;height:auto}.pane.l{max-height:45vh}}
 </style>
 </head>
@@ -811,157 +820,268 @@ function submitL(){
   drawL();scrollTo(0,0);
 }
 
-/* ==================== AI CHẤM ĐIỂM & PHẢN HỒI TRỰC TIẾP ==================== */
+/* ==================== AI CHẤM ĐIỂM & PHẢN HỒI TRỰC TIẾP (ĐA AI) ==================== */
 const AI_LS='hsk79_ai_v1';
 const AI_PROVS={
   gemini:{
-    name:'Google Gemini (Miễn phí · đọc được ảnh biểu đồ)',
+    name:'Google Gemini (Miễn phí · đọc ảnh biểu đồ)',
     short:'Gemini',
     url:'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
-    model:'gemini-2.5-flash',
+    model:'gemini-3.5-flash-lite',
+    presets:['gemini-3.5-flash-lite','gemini-3.8-flash','gemini-4-hydrogen','gemini-2.5-flash-lite'],
     keyPh:'AIza... (lấy miễn phí tại aistudio.google.com)',
-    hint:'<b>Khuyên dùng (Miễn phí 100%, không cần thẻ, đọc trực tiếp ảnh biểu đồ Câu 88):</b><br>1. Vào <b>aistudio.google.com</b> → đăng nhập Gmail → bấm <b>Get API key</b> → <b>Create API key</b>.<br>2. Dán mã <code>AIza...</code> vào ô API Key bên dưới rồi bấm Lưu. Model gợi ý: <code>gemini-2.5-flash</code> hoặc <code>gemini-2.5-flash-lite</code>.'
+    hint:'<b>Miễn phí không cần thẻ, đọc trực tiếp ảnh biểu đồ Câu 88:</b><br>1. Vào <b>aistudio.google.com</b> → đăng nhập Gmail → bấm <b>Get API key</b> → <b>Create API key</b>.<br>2. Dán mã <code>AIza...</code> vào ô API Key bên dưới. Không gõ chữ <code>models/</code> trước tên model.'
   },
   groq:{
     name:'Groq (Miễn phí · siêu nhanh · Qwen tiếng Trung)',
     short:'Groq',
     url:'https://api.groq.com/openai/v1/chat/completions',
-    model:'qwen/qwen3-32b',
+    model:'qwen/qwen3.8-27b',
+    presets:['qwen/qwen3.8-27b','openai/gpt-oss-120b','openai/gpt-oss-20b'],
     keyPh:'gsk_... (lấy miễn phí tại console.groq.com)',
-    hint:'<b>Miễn phí không cần thẻ, tốc độ rất nhanh:</b><br>1. Vào <b>console.groq.com</b> → tạo tài khoản → mục <b>API Keys</b> → tạo key <code>gsk_...</code>.<br>2. Model gợi ý: <code>qwen/qwen3-32b</code> (rất mạnh tiếng Trung) hoặc <code>llama-3.3-70b-versatile</code>.'
+    hint:'<b>Miễn phí không cần thẻ, tốc độ phản hồi cực nhanh:</b><br>1. Vào <b>console.groq.com</b> → tạo tài khoản → mục <b>API Keys</b> → tạo key <code>gsk_...</code>.<br>2. Khuyên dùng <code>qwen/qwen3.8-27b</code> (rất mạnh tiếng Trung, đọc được cả ảnh) hoặc <code>openai/gpt-oss-120b</code>.'
   },
   openrouter:{
-    name:'OpenRouter (Có gói :free & gọi DeepSeek trên web)',
+    name:'OpenRouter (DeepSeek & gói :free trên web)',
     short:'OpenRouter',
     url:'https://openrouter.ai/api/v1/chat/completions',
-    model:'deepseek/deepseek-chat-v3-0324:free',
+    model:'deepseek/deepseek-v4.1-flash',
+    presets:['deepseek/deepseek-v4.1-flash','deepseek/deepseek-chat-v3-0324:free','deepseek/deepseek-chat'],
     keyPh:'sk-or-v1-... (lấy tại openrouter.ai/keys)',
-    hint:'<b>Gọi DeepSeek hoặc nhiều model miễn phí (đuôi <code>:free</code>) trực tiếp không bị chặn CORS:</b><br>1. Vào <b>openrouter.ai/keys</b> → tạo API key <code>sk-or-v1-...</code>.<br>2. Model gợi ý: <code>deepseek/deepseek-chat-v3-0324:free</code> (miễn phí) hoặc <code>deepseek/deepseek-chat</code> (có phí rất rẻ).'
+    hint:'<b>Gọi DeepSeek hoặc nhiều model <code>:free</code> trực tiếp không bị chặn CORS:</b><br>1. Vào <b>openrouter.ai/keys</b> → tạo API key <code>sk-or-v1-...</code>.<br>2. Chọn nhanh model gợi ý bên dưới hoặc nhập mã model bất kỳ trên OpenRouter.'
   },
   deepseek:{
     name:'DeepSeek (Qua Cloudflare Worker / Proxy)',
     short:'DeepSeek',
     url:'https://api.deepseek.com/chat/completions',
-    model:'deepseek-chat',
+    model:'deepseek-flash',
+    presets:['deepseek-flash','deepseek-v4-pro','deepseek-chat'],
     keyPh:'sk-... (để trống nếu đã lưu Secret trong Cloudflare Worker)',
-    hint:'<b>Lưu ý CORS khi chạy trên GitHub Pages:</b> Trình duyệt thường chặn gọi thẳng <code>api.deepseek.com</code>.<br>→ Hãy dán link <b>Cloudflare Worker</b> của bạn (VD: <code>https://ten-worker.workers.dev</code>) vào ô <b>Đường dẫn API</b> bên dưới. Nếu đã lưu Key trong Secret của Worker, bạn không cần điền API Key ở đây.'
+    hint:'<b>Lưu ý CORS trên GitHub Pages:</b> Trình duyệt chặn gọi thẳng <code>api.deepseek.com</code>.<br>→ Hãy dán link <b>Cloudflare Worker</b> (VD: <code>https://ten-worker.workers.dev</code>) vào ô <b>Đường dẫn API</b>. Nếu đã lưu Key trong Secret của Worker thì để trống ô API Key.'
   },
   custom:{
     name:'Tùy chỉnh (Chuẩn OpenAI API)',
     short:'Custom AI',
     url:'',
     model:'',
+    presets:[],
     keyPh:'Nhập API key (nếu cần)',
     hint:'Dùng cho mọi cổng tương thích OpenAI Chat Completions API (<code>/v1/chat/completions</code>).'
   }
 };
+const AI_ORDER=['gemini','groq','openrouter','deepseek','custom'];
 
-let AI_CFG={prov:'gemini',key:'',model:'gemini-2.5-flash',url:''};
-try{
-  const saved=JSON.parse(localStorage.getItem(AI_LS)||'{}');
-  if(saved&&saved.prov&&AI_PROVS[saved.prov])AI_CFG=Object.assign(AI_CFG,saved);
-}catch(e){}
-function saveAICfg(){try{localStorage.setItem(AI_LS,JSON.stringify(AI_CFG))}catch(e){}paintAIBtn()}
-function hasAIConfig(){
-  if(AI_CFG.prov==='deepseek'||AI_CFG.prov==='custom'){
-    const u=(AI_CFG.url||'').trim();
-    if(u&&u!==AI_PROVS.deepseek.url)return true;
-  }
-  return !!(AI_CFG.key||'').trim();
+function defaultAIState(){
+  const provs={};
+  AI_ORDER.forEach(k=>{provs[k]={key:'',model:AI_PROVS[k].model,url:AI_PROVS[k].url}});
+  return {active:'gemini',provs};
 }
+let AI_CFG=defaultAIState();
+(function loadAICfg(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(AI_LS)||'{}');
+    if(saved&&saved.provs){
+      if(saved.active&&AI_PROVS[saved.active])AI_CFG.active=saved.active;
+      AI_ORDER.forEach(k=>{
+        if(saved.provs[k])AI_CFG.provs[k]=Object.assign({},AI_CFG.provs[k],saved.provs[k]);
+      });
+    }else if(saved&&saved.prov&&AI_PROVS[saved.prov]){
+      // Auto-migrate from single-AI v10 config
+      AI_CFG.active=saved.prov;
+      AI_CFG.provs[saved.prov]={
+        key:saved.key||'',
+        model:saved.model||AI_PROVS[saved.prov].model,
+        url:saved.url||AI_PROVS[saved.prov].url
+      };
+    }
+    // Auto-upgrade retired defaults so users don't hit 404/deprecated errors
+    if(AI_CFG.provs.gemini.model==='gemini-2.5-flash')AI_CFG.provs.gemini.model='gemini-3.5-flash-lite';
+    if(AI_CFG.provs.groq.model==='qwen/qwen3-32b'||AI_CFG.provs.groq.model==='llama-3.3-70b-versatile')AI_CFG.provs.groq.model='qwen/qwen3.8-27b';
+  }catch(e){}
+})();
+
+function saveAICfg(){try{localStorage.setItem(AI_LS,JSON.stringify(AI_CFG))}catch(e){}paintAIBtn()}
+function getProvCfg(pv){
+  const k=AI_PROVS[pv]?pv:'gemini';
+  const c=AI_CFG.provs[k]||{};
+  return {prov:k,key:(c.key||'').trim(),model:(c.model||AI_PROVS[k].model||'').trim(),url:(c.url||AI_PROVS[k].url||'').trim()};
+}
+function isProvReady(pv){
+  const c=getProvCfg(pv);
+  if(pv==='deepseek'){
+    const hasProxy=c.url&&c.url!==AI_PROVS.deepseek.url;
+    return !!(hasProxy||c.key);
+  }
+  if(pv==='custom')return !!(c.url&&c.model);
+  return !!c.key;
+}
+function readyProvs(){return AI_ORDER.filter(isProvReady)}
+function hasAIConfig(){return isProvReady(AI_CFG.active)}
 function paintAIBtn(){
   const b=$('aiCfgBtn');if(!b)return;
-  const p=AI_PROVS[AI_CFG.prov]||AI_PROVS.gemini;
-  if(hasAIConfig()){b.className='btn s sm';b.textContent='🤖 AI: '+p.short+' ✓'}
-  else{b.className='btn w sm';b.textContent='🤖 Cài đặt AI'}
+  const rdy=readyProvs();
+  const p=AI_PROVS[AI_CFG.active]||AI_PROVS.gemini;
+  if(isProvReady(AI_CFG.active)){
+    b.className='btn s sm';
+    b.textContent=`🤖 AI: ${p.short}${rdy.length>1?` (${rdy.length} sẵn sàng)`:' ✓'}`;
+  }else if(rdy.length){
+    b.className='btn s sm';
+    b.textContent=`🤖 AI (${rdy.length} sẵn sàng)`;
+  }else{
+    b.className='btn w sm';
+    b.textContent='🤖 Cài đặt AI';
+  }
 }
 
-function openAISettings(){
+function quickAISelectHTML(){
+  return `<select class="ai-sel" id="aiQuickSel" title="Đổi nhanh AI chấm bài" onchange="switchActiveAI(this.value)">
+    ${AI_ORDER.map(k=>{
+      const p=AI_PROVS[k],c=getProvCfg(k),ok=isProvReady(k);
+      const mShort=c.model?(' · '+c.model.split('/').pop()):'';
+      const lbl=ok?`✓ ${p.short}${mShort}`:`○ ${p.short} (chưa cài)`;
+      return `<option value="${k}"${AI_CFG.active===k?' selected':''}>${escH(lbl)}</option>`;
+    }).join('')}
+  </select>`;
+}
+function switchActiveAI(pv){
+  if(!AI_PROVS[pv])return;
+  AI_CFG.active=pv;
+  saveAICfg();
+  if(!isProvReady(pv))openAISettings(pv);
+}
+
+let _aiModalTab='gemini',_aiDraftProvs=null;
+function openAISettings(initialProv){
   const old=$('aiModalBg');if(old)old.remove();
+  _aiModalTab=(initialProv&&AI_PROVS[initialProv])?initialProv:AI_CFG.active;
+  _aiDraftProvs={};
+  AI_ORDER.forEach(k=>{_aiDraftProvs[k]=Object.assign({},AI_CFG.provs[k])});
+
   const d=document.createElement('div');
   d.id='aiModalBg';d.className='modal-bg';
   d.onclick=e=>{if(e.target===d)d.remove()};
   d.innerHTML=`<div class="modal" onclick="event.stopPropagation()">
     <div class="row" style="justify-content:space-between;margin:0">
-      <h3>🤖 Cài đặt AI chấm bài trực tiếp</h3>
+      <h3>🤖 Quản lý & Chuyển đổi nhiều AI</h3>
       <button class="btn w sm" onclick="$('aiModalBg').remove()">✖</button>
     </div>
-    <small style="color:var(--muted)">Khóa API chỉ lưu riêng trên trình duyệt máy bạn (<code>localStorage</code>), tuyệt đối không gửi lên GitHub.</small>
-    <label for="aiProvSel">Chọn nhà cung cấp AI</label>
-    <select class="t" id="aiProvSel" onchange="onAIProvChange(this.value)">
-      ${Object.keys(AI_PROVS).map(k=>`<option value="${k}"${AI_CFG.prov===k?' selected':''}>${AI_PROVS[k].name}</option>`).join('')}
-    </select>
+    <small style="color:var(--muted)">Bạn có thể nhập API Key cho <b>nhiều AI cùng lúc</b> (Gemini, Groq, OpenRouter, DeepSeek…). Khóa chỉ lưu trên trình duyệt máy bạn (<code>localStorage</code>), không đưa lên GitHub.</small>
+    <div id="aiTabBar" class="ai-tabs"></div>
     <div id="aiHintBox" class="ai-hint"></div>
     <label for="aiKeyIn">API Key</label>
-    <input class="t" type="password" id="aiKeyIn" value="${escH(AI_CFG.key||'')}" autocomplete="off">
-    <div class="row" style="margin:0"><label style="margin:0;font-weight:400;font-size:12px;cursor:pointer"><input type="checkbox" onchange="$('aiKeyIn').type=this.checked?'text':'password'"> Hiện khóa API</label></div>
+    <input class="t" type="password" id="aiKeyIn" autocomplete="off" oninput="stashAITab()">
+    <div class="row" style="margin:0"><label style="margin:0;font-weight:400;font-size:12px;cursor:pointer"><input type="checkbox" id="aiShowKey" onchange="$('aiKeyIn').type=this.checked?'text':'password'"> Hiện khóa API</label></div>
     <label for="aiModelIn">Tên Model</label>
-    <input class="t" id="aiModelIn" value="${escH(AI_CFG.model||AI_PROVS[AI_CFG.prov].model)}">
+    <input class="t" id="aiModelIn" oninput="stashAITab()">
+    <div id="aiPresetBox" class="ai-chips"></div>
     <div id="aiUrlWrap">
       <label for="aiUrlIn">Đường dẫn API / Cloudflare Worker URL</label>
-      <input class="t" id="aiUrlIn" value="${escH(AI_CFG.url||AI_PROVS[AI_CFG.prov].url)}" placeholder="https://...">
+      <input class="t" id="aiUrlIn" placeholder="https://..." oninput="stashAITab()">
     </div>
     <div id="aiTestMsg" style="font-size:13px;margin:8px 0"></div>
     <div class="row" style="justify-content:space-between;margin-top:10px">
       <div>
-        <button class="btn p" onclick="applyAISettings()">💾 Lưu cài đặt</button>
-        <button class="btn s" id="aiTestBtn" onclick="testAIConnection()">🧪 Kiểm tra kết nối</button>
+        <button class="btn p" onclick="applyAISettings()">💾 Lưu & chọn AI này</button>
+        <button class="btn s" id="aiTestBtn" onclick="testAIConnection()">🧪 Thử kết nối</button>
       </div>
-      <button class="btn w sm" onclick="clearAISettings()">🗑 Xóa Key</button>
+      <button class="btn w sm" onclick="clearCurrentAIKey()">🗑 Xóa Key AI này</button>
     </div>
   </div>`;
   document.body.appendChild(d);
-  paintAIModalFields(AI_CFG.prov,false);
+  paintAITab(_aiModalTab);
 }
-function onAIProvChange(pv){paintAIModalFields(pv,true)}
-function paintAIModalFields(pv,resetDefaults){
-  const p=AI_PROVS[pv]||AI_PROVS.gemini;
-  $('aiHintBox').innerHTML=p.hint;
-  $('aiKeyIn').placeholder=p.keyPh;
-  if(resetDefaults){
-    $('aiModelIn').value=p.model;
-    $('aiUrlIn').value=p.url;
-  }
-  $('aiUrlWrap').style.display=(pv==='deepseek'||pv==='custom')?'block':'none';
-}
-function readAISettingsForm(){
-  const prov=$('aiProvSel').value;
-  const p=AI_PROVS[prov]||AI_PROVS.gemini;
-  return {
-    prov,
+function stashAITab(){
+  if(!_aiDraftProvs||!$('aiKeyIn'))return;
+  _aiDraftProvs[_aiModalTab]={
     key:$('aiKeyIn').value.trim(),
-    model:($('aiModelIn').value.trim()||p.model),
-    url:($('aiUrlIn').value.trim()||p.url)
+    model:$('aiModelIn').value.trim(),
+    url:$('aiUrlIn').value.trim()
   };
+  paintAITabBar();
+}
+function isDraftReady(pv){
+  const c=_aiDraftProvs&&_aiDraftProvs[pv]?_aiDraftProvs[pv]:AI_CFG.provs[pv];
+  if(!c)return false;
+  if(pv==='deepseek')return !!((c.url&&c.url!==AI_PROVS.deepseek.url)||c.key);
+  if(pv==='custom')return !!(c.url&&c.model);
+  return !!c.key;
+}
+function paintAITabBar(){
+  const bar=$('aiTabBar');if(!bar)return;
+  bar.innerHTML=AI_ORDER.map(k=>{
+    const p=AI_PROVS[k],on=k===_aiModalTab,ok=isDraftReady(k);
+    return `<button class="ai-tab ${on?'on':''} ${ok?'ok':''}" onclick="switchAITab('${k}')">${p.short}${ok?' ✓':''}</button>`;
+  }).join('');
+}
+function switchAITab(pv){
+  stashAITab();
+  _aiModalTab=pv;
+  paintAITab(pv);
+  const m=$('aiTestMsg');if(m)m.innerHTML='';
+}
+function paintAITab(pv){
+  const p=AI_PROVS[pv]||AI_PROVS.gemini;
+  const c=(_aiDraftProvs&&_aiDraftProvs[pv])||AI_CFG.provs[pv];
+  paintAITabBar();
+  $('aiHintBox').innerHTML=p.hint;
+  $('aiKeyIn').value=c.key||'';
+  $('aiKeyIn').placeholder=p.keyPh;
+  $('aiModelIn').value=c.model||p.model||'';
+  $('aiUrlIn').value=c.url||p.url||'';
+  $('aiUrlWrap').style.display=(pv==='deepseek'||pv==='custom')?'block':'none';
+  const pb=$('aiPresetBox');
+  if(pb){
+    pb.innerHTML=p.presets.length
+      ?('<small style="color:var(--muted);width:100%">Chọn nhanh model:</small>'
+        +p.presets.map(m=>`<button type="button" class="ai-chip" onclick="$('aiModelIn').value='${escQ(m)}';stashAITab()">${escH(m)}</button>`).join(''))
+      :'';
+  }
+}
+function commitDraftProvs(setActive){
+  stashAITab();
+  AI_ORDER.forEach(k=>{
+    const d=_aiDraftProvs[k]||{};
+    AI_CFG.provs[k]={
+      key:(d.key||'').trim(),
+      model:(d.model||AI_PROVS[k].model||'').trim(),
+      url:(d.url||AI_PROVS[k].url||'').trim()
+    };
+  });
+  if(setActive)AI_CFG.active=_aiModalTab;
+  saveAICfg();
+  const qs=$('aiQuickSel');
+  if(qs)qs.outerHTML=quickAISelectHTML();
 }
 function applyAISettings(){
-  AI_CFG=readAISettingsForm();
-  saveAICfg();
+  commitDraftProvs(true);
+  const cnt=readyProvs().length;
   const m=$('aiTestMsg');
-  if(m)m.innerHTML='<span style="color:var(--ok);font-weight:600">✅ Đã lưu cài đặt AI! Bạn có thể bấm “🤖 Gửi AI chấm bài” ngay.</span>';
-  setTimeout(()=>{const bg=$('aiModalBg');if(bg)bg.remove()},900);
+  if(m)m.innerHTML=`<span style="color:var(--ok);font-weight:600">✅ Đã lưu! Hiện có ${cnt} AI sẵn sàng (đang chọn: ${AI_PROVS[AI_CFG.active].short}).</span>`;
+  setTimeout(()=>{const bg=$('aiModalBg');if(bg)bg.remove()},800);
 }
-function clearAISettings(){
-  AI_CFG={prov:AI_CFG.prov||'gemini',key:'',model:AI_PROVS[AI_CFG.prov||'gemini'].model,url:''};
-  saveAICfg();
-  if($('aiKeyIn'))$('aiKeyIn').value='';
-  if($('aiTestMsg'))$('aiTestMsg').innerHTML='<span style="color:var(--muted)">Đã xóa API Key khỏi trình duyệt.</span>';
+function clearCurrentAIKey(){
+  _aiDraftProvs[_aiModalTab]={key:'',model:AI_PROVS[_aiModalTab].model,url:AI_PROVS[_aiModalTab].url};
+  paintAITab(_aiModalTab);
+  commitDraftProvs(false);
+  if($('aiTestMsg'))$('aiTestMsg').innerHTML=`<span style="color:var(--muted)">Đã xóa Key của ${AI_PROVS[_aiModalTab].short}. Các AI khác vẫn được giữ nguyên.</span>`;
 }
 async function testAIConnection(){
-  const cfg=readAISettingsForm();
+  stashAITab();
+  const d=_aiDraftProvs[_aiModalTab]||{};
+  const cfg={prov:_aiModalTab,key:(d.key||'').trim(),model:(d.model||AI_PROVS[_aiModalTab].model||'').trim(),url:(d.url||AI_PROVS[_aiModalTab].url||'').trim()};
   const btn=$('aiTestBtn'),msg=$('aiTestMsg');
   if(btn){btn.disabled=true;btn.textContent='⏳ Đang thử…'}
-  if(msg)msg.innerHTML='<span style="color:var(--muted)">Đang kết nối tới máy chủ AI…</span>';
+  if(msg)msg.innerHTML=`<span style="color:var(--muted)">Đang kết nối tới ${AI_PROVS[cfg.prov].short} (${escH(cfg.model)})…</span>`;
   const t0=Date.now();
   try{
     const txt=await callAIAPI(cfg,'Bạn là trợ lý kiểm tra kết nối.','Chỉ trả lời đúng 2 ký tự: OK',null,false);
     const ms=((Date.now()-t0)/1000).toFixed(1);
-    AI_CFG=cfg;saveAICfg();
-    if(msg)msg.innerHTML=`<span style="color:var(--ok);font-weight:600">✅ Kết nối thành công (${ms}s) · Phản hồi: ${escH(String(txt).slice(0,40))}</span>`;
+    commitDraftProvs(true);
+    if(msg)msg.innerHTML=`<span style="color:var(--ok);font-weight:600">✅ Kết nối ${AI_PROVS[cfg.prov].short} thành công (${ms}s) · Phản hồi: ${escH(String(txt).slice(0,40))}</span>`;
   }catch(e){
     if(msg)msg.innerHTML=`<span style="color:var(--no)">❌ ${escH(e.message)}</span>`;
   }finally{
-    if(btn){btn.disabled=false;btn.textContent='🧪 Kiểm tra kết nối'}
+    if(btn){btn.disabled=false;btn.textContent='🧪 Thử kết nối'}
   }
 }
 
@@ -1028,9 +1148,14 @@ ${schema}`;
   }
 }
 
+function modelSupportsVision(pv,model){
+  if(pv==='gemini')return true;
+  return /qwen3\.[68]|deepseek-flash|v4\.1-flash|gpt-4o|vision|vl/i.test(String(model||''));
+}
+
 async function callAIAPI(cfg,sys,usr,imgDataUri,wantJson){
   const pv=cfg.prov||'gemini';
-  const model=(cfg.model||AI_PROVS[pv].model||'').trim();
+  const model=(cfg.model||AI_PROVS[pv].model||'').trim().replace(/^models\//i,'');
   const key=(cfg.key||'').trim();
   if(!model)throw new Error('Chưa nhập tên Model trong Cài đặt AI.');
 
@@ -1053,7 +1178,7 @@ async function callAIAPI(cfg,sys,usr,imgDataUri,wantJson){
     const d=await res.json().catch(()=>({}));
     if(!res.ok){
       const em=(d&&d.error&&d.error.message)||('HTTP '+res.status);
-      if(res.status===429)throw new Error('Hết hạn mức miễn phí tạm thời của Gemini (429). Đợi 1 phút rồi thử lại hoặc đổi sang model gemini-2.5-flash-lite.');
+      if(res.status===429)throw new Error('Hết hạn mức miễn phí tạm thời của Gemini (429). Đợi 1 phút hoặc chuyển sang Groq / AI khác ngay bên trên.');
       throw new Error('Lỗi Gemini: '+em);
     }
     const txt=d&&d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts
@@ -1073,24 +1198,34 @@ async function callAIAPI(cfg,sys,usr,imgDataUri,wantJson){
     headers['HTTP-Referer']=location.origin||'https://github.io';
     headers['X-Title']='HSK 7-9 Study App';
   }
-  const body={
+  const useImg=!!(imgDataUri&&imgDataUri.startsWith('data:')&&modelSupportsVision(pv,model));
+  const mkBody=withImg=>({
     model,
     temperature:0.3,
-    messages:[{role:'system',content:sys},{role:'user',content:usr}]
-  };
-  let res;
-  try{res=await fetch(url,{method:'POST',headers,body:JSON.stringify(body)})}
-  catch(e){
-    if(pv==='deepseek'&&url.includes('api.deepseek.com')){
-      throw new Error('Trình duyệt chặn kết nối thẳng tới api.deepseek.com (lỗi CORS). Hãy dán link Cloudflare Worker của bạn, hoặc chuyển sang Google Gemini / Groq / OpenRouter miễn phí trong Cài đặt AI.');
+    messages:[
+      {role:'system',content:sys},
+      {role:'user',content:withImg?[{type:'text',text:usr},{type:'image_url',image_url:{url:imgDataUri}}]:usr}
+    ]
+  });
+  async function postOnce(withImg){
+    let res;
+    try{res=await fetch(url,{method:'POST',headers,body:JSON.stringify(mkBody(withImg))})}
+    catch(e){
+      if(pv==='deepseek'&&url.includes('api.deepseek.com')){
+        throw new Error('Trình duyệt chặn gọi thẳng api.deepseek.com (lỗi CORS). Hãy dán link Cloudflare Worker, hoặc đổi nhanh sang Gemini / Groq / OpenRouter.');
+      }
+      throw new Error('Không thể kết nối tới API (lỗi mạng hoặc CORS). Hãy kiểm tra lại đường dẫn API.');
     }
-    throw new Error('Không thể kết nối tới API (lỗi mạng hoặc CORS). Hãy kiểm tra lại đường dẫn API.');
+    const d=await res.json().catch(()=>({}));
+    return {res,d};
   }
-  const d=await res.json().catch(()=>({}));
+  let {res,d}=await postOnce(useImg);
+  // If endpoint rejects image payload (400), automatically retry text-only
+  if(!res.ok&&useImg&&res.status===400){({res,d}=await postOnce(false))}
   if(!res.ok){
     const em=(d&&d.error&&(d.error.message||d.error))||('HTTP '+res.status);
-    if(res.status===429)throw new Error('Máy chủ đang quá tải hoặc hết lượt miễn phí (429). Hãy đợi lát rồi thử lại hoặc đổi model/nhà cung cấp.');
-    throw new Error('Lỗi API ('+res.status+'): '+em);
+    if(res.status===429)throw new Error('Máy chủ '+AI_PROVS[pv].short+' đang quá tải hoặc hết lượt tạm thời (429). Bạn có thể đổi sang AI khác ngay bên dưới.');
+    throw new Error('Lỗi '+AI_PROVS[pv].short+' ('+res.status+'): '+em);
   }
   const txt=d&&d.choices&&d.choices[0]&&d.choices[0].message?d.choices[0].message.content:'';
   if(!txt)throw new Error('AI không trả về nội dung.');
@@ -1115,10 +1250,12 @@ function renderAIBox(kind,id){
   const key=kind+':'+id;
   const r=S.aiRes[key];
   if(!r)return '';
+  const others=readyProvs().filter(k=>k!==r.provKey);
+  const altBtns=others.map(k=>`<button class="btn w sm" onclick="runAIGrade('${kind}','${k}')">⚡ Chấm thêm bằng ${AI_PROVS[k].short}</button>`).join('');
   if(r.raw){
     return `<div class="aibox">
       <div class="ahd"><b>🤖 Phản hồi từ AI (${escH(r.prov||'AI')} · ${escH(r.at||'')})</b>
-        <div><button class="btn s sm" onclick="runAIGrade('${kind}')">🔄 Chấm lại</button><button class="btn w sm" onclick="delAIRes('${kind}','${id}')">🗑</button></div>
+        <div><button class="btn s sm" onclick="runAIGrade('${kind}')">🔄 Chấm lại</button>${altBtns}<button class="btn w sm" onclick="delAIRes('${kind}','${id}')">🗑</button></div>
       </div>
       <div style="white-space:pre-wrap;font-size:15px;line-height:1.75">${escH(r.raw)}</div>
     </div>`;
@@ -1154,6 +1291,7 @@ function renderAIBox(kind,id){
       </div>
       <div>
         <button class="btn s sm" onclick="runAIGrade('${kind}')">🔄 Chấm lại</button>
+        ${altBtns}
         <button class="btn w sm" onclick="delAIRes('${kind}','${id}')">🗑 Xóa</button>
       </div>
     </div>
@@ -1165,31 +1303,35 @@ function delAIRes(kind,id){
   if(kind==='wr')drawWr();else drawTr();
 }
 
-async function runAIGrade(kind){
+async function runAIGrade(kind,forceProv){
+  if(forceProv&&AI_PROVS[forceProv]){AI_CFG.active=forceProv;saveAICfg()}
+  const pv=AI_CFG.active;
   const it=kind==='wr'?WX.items[WX.cur]:TX.items[TX.cur];
   const draft=kind==='wr'?(S.wrDraft[it.id]||''):(S.trDraft[it.id]||'');
   if(cnLen(draft)<15){
     alert('Bài làm của bạn đang quá ngắn (dưới 15 chữ Hán). Hãy viết/dịch thêm rồi gửi AI chấm nhé!');
     return;
   }
-  if(!hasAIConfig()){
-    openAISettings();
+  if(!isProvReady(pv)){
+    openAISettings(pv);
     const m=$('aiTestMsg');
-    if(m)m.innerHTML='<span style="color:var(--acd)">👆 Dán khóa API miễn phí (Google Gemini hoặc Groq) hoặc link Worker DeepSeek để chấm bài trực tiếp trên web.</span>';
+    if(m)m.innerHTML=`<span style="color:var(--acd)">👆 Nhập khóa API cho <b>${AI_PROVS[pv].short}</b> (hoặc chuyển sang tab AI bạn đã cài) để chấm bài trực tiếp trên web.</span>`;
     return;
   }
+  const cfg=getProvCfg(pv);
   const slot=$('aiSlot');
   const btn=$('aiGoBtn');
   if(btn){btn.disabled=true;btn.textContent='⏳ AI đang chấm…'}
-  if(slot)slot.innerHTML=`<div class="aibox aiload">🤖 AI (${escH(AI_PROVS[AI_CFG.prov].short)} · ${escH(AI_CFG.model)}) đang đọc bài và chấm điểm theo chuẩn HSK 7–9…<br><small style="color:var(--muted);font-weight:400">Thường mất 5–15 giây</small></div>`;
+  if(slot)slot.innerHTML=`<div class="aibox aiload">🤖 AI (${escH(AI_PROVS[pv].short)} · ${escH(cfg.model)}) đang đọc bài và chấm điểm theo chuẩn HSK 7–9…<br><small style="color:var(--muted);font-weight:400">Thường mất 5–15 giây</small></div>`;
   try{
     const {sys,usr}=buildAIPrompt(kind,it,draft);
-    const img=(kind==='wr'&&it.img&&AI_CFG.prov==='gemini')?it.img:null;
-    const raw=await callAIAPI(AI_CFG,sys,usr,img,true);
+    const img=(kind==='wr'&&it.img)?it.img:null;
+    const raw=await callAIAPI(cfg,sys,usr,img,true);
     const parsed=parseAIJSON(raw);
     const now=new Date();
     const at=`${today()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
-    parsed.prov=AI_PROVS[AI_CFG.prov].short+' ('+AI_CFG.model+')';
+    parsed.provKey=pv;
+    parsed.prov=AI_PROVS[pv].short+' ('+cfg.model+')';
     parsed.at=at;
     const key=kind+':'+it.id;
     S.aiRes[key]=parsed;
@@ -1203,19 +1345,22 @@ async function runAIGrade(kind){
       if(rateVal===0)bad((kind==='wr'?'w:':'t:')+it.id,it.setName+(kind==='wr'?' · Viết câu ':' · Phiên dịch câu ')+it.n,kind==='wr'?'w':'t');
       else good((kind==='wr'?'w:':'t:')+it.id);
       const pts=Array.isArray(parsed.criteria)?parsed.criteria.map(c=>({name:c.name,short:c.name.split(' ')[0],c:Number(c.score)||0,n:Number(c.max)||25})):[];
-      S.hist.push({d:today(),l:`🤖 AI · ${it.setName} · Câu ${it.n}`,c:sc,n:100,p:sc,parts:pts});
+      S.hist.push({d:today(),l:`🤖 ${AI_PROVS[pv].short} · ${it.setName} · Câu ${it.n}`,c:sc,n:100,p:sc,parts:pts});
       const xp=prev==null?(kind==='wr'?(rateVal===2?30:15):(rateVal===2?20:10)):5;
       done(xp);
     }else save();
     if(kind==='wr')drawWr();else drawTr();
     setTimeout(()=>{const el=$('aiSlot');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},60);
   }catch(e){
+    const alts=readyProvs().filter(k=>k!==pv);
+    const altBtns=alts.map(k=>`<button class="btn p sm" onclick="runAIGrade('${kind}','${k}')">⚡ Thử chấm bằng ${AI_PROVS[k].short}</button>`).join('');
     if(slot)slot.innerHTML=`<div class="aibox" style="border-color:var(--no)">
-      <b style="color:var(--no)">❌ Chưa chấm được bằng AI</b>
+      <b style="color:var(--no)">❌ Chưa chấm được bằng ${AI_PROVS[pv].short}</b>
       <p style="margin:6px 0">${escH(e.message)}</p>
       <div class="row">
-        <button class="btn p sm" onclick="openAISettings()">⚙️ Kiểm tra Cài đặt AI</button>
-        <button class="btn s sm" onclick="copyForWebAI('${kind}')">📋 Copy gửi DeepSeek / Gemini Web</button>
+        ${altBtns}
+        <button class="btn s sm" onclick="openAISettings('${pv}')">⚙️ Đổi / Cài đặt AI</button>
+        <button class="btn w sm" onclick="copyForWebAI('${kind}')">📋 Copy gửi DeepSeek / Gemini Web</button>
       </div>
     </div>`;
   }finally{
@@ -1368,6 +1513,7 @@ function drawWr(){
     <div class="row" style="justify-content:space-between">
       <div class="row" style="margin:0">
         <button class="btn p" id="aiGoBtn" onclick="runAIGrade('wr')">🤖 Gửi AI chấm & nhận xét</button>
+        ${quickAISelectHTML()}
         <button class="btn s" onclick="WX.showRef=!WX.showRef;drawWr()">${WX.showRef?'🙈 Ẩn bài mẫu':'✅ Xem bài mẫu'}</button>
         <button class="btn w sm" id="aiCopyBtn" onclick="copyForWebAI('wr')">📋 Copy gửi AI Web</button>
         <button class="btn w sm" onclick="openAISettings()">⚙️</button>
@@ -1650,6 +1796,7 @@ function drawTr(){
     <div class="row" style="justify-content:space-between">
       <div class="row" style="margin:0">
         <button class="btn p" id="aiGoBtn" onclick="runAIGrade('tr')">🤖 Gửi AI chấm & nhận xét</button>
+        ${quickAISelectHTML()}
         <button class="btn s" onclick="TX.showRef=!TX.showRef;drawTr()">${TX.showRef?'🙈 Ẩn đáp án mẫu':'✅ Xem đáp án mẫu'}</button>
         <button class="btn w sm" id="aiCopyBtn" onclick="copyForWebAI('tr')">📋 Copy gửi AI Web</button>
         <button class="btn w sm" onclick="openAISettings()">⚙️</button>
